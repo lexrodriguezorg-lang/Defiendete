@@ -8,7 +8,7 @@ Modelo: Claude Sonnet 4 (mismo del Especialista).
 """
 
 import json
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -104,8 +104,8 @@ class OpposingCounselAgent:
 
     def __init__(self) -> None:
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
-        self.model = settings.model_agents  # Sonnet — mismo nivel que Especialista
+        self.client = create_client(settings)
+        self.model = model_for("specialist", settings)  # Sonnet — mismo nivel que Especialista
 
     def challenge(
         self,

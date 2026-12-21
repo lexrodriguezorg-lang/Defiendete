@@ -12,12 +12,16 @@ Democratiza el acceso a la estrategia legal. Por $30K-$150K COP, cualquier colom
 | LLM Agentes | Claude Sonnet 4 (Anthropic) |
 | LLM Auditor | Claude Opus 4 (Anthropic) |
 | Base Vectorial | Qdrant |
-| Embeddings | OpenAI text-embedding-3-small |
+| Embeddings | sentence-transformers local (OpenAI opcional) |
 | Backend | FastAPI |
 | Frontend | React SPA |
 | DB | PostgreSQL |
 | Cola | Celery + Redis |
 | Pagos | Wompi |
+
+## Desarrollo sin API de pago
+
+Consulta [la guía de reactivación local](docs/reactivacion-local.md). El modo Ollama es solo para pruebas con datos ficticios; el proveedor Anthropic original se conserva.
 
 ## 🚀 Setup Rápido
 

@@ -13,7 +13,7 @@ Modelo: Claude Haiku (bajo costo — solo para el flujo gratuito).
 """
 
 import json
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -158,9 +158,9 @@ class TriageAgent:
 
     def __init__(self):
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
+        self.client = create_client(settings)
         # Haiku: costo mínimo para el flujo gratuito
-        self.model = settings.model_haiku
+        self.model = model_for("triage", settings)
 
     def diagnose(self, user_story: str, user_context: dict | None = None) -> dict:
         """

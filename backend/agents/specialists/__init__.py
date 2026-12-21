@@ -6,7 +6,7 @@ más relevantes al caso.
 """
 
 import json
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -89,8 +89,8 @@ class SpecialistAgent:
 
     def __init__(self, rama: str):
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
-        self.model = settings.model_agents
+        self.client = create_client(settings)
+        self.model = model_for("specialist", settings)
         self.rama = rama
         self.retriever = LegalRetriever()
 

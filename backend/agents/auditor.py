@@ -8,7 +8,7 @@ REGLA DE HIERRO: Si UNA sola referencia no se verifica → RECHAZAR TODO.
 
 import json
 import re
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -72,8 +72,8 @@ class AuditorAgent:
 
     def __init__(self):
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
-        self.model = settings.model_auditor  # Usa Opus para máxima precisión
+        self.client = create_client(settings)
+        self.model = model_for("auditor", settings)  # Usa Opus para máxima precisión
         self.retriever = LegalRetriever()
 
     def audit(self, document: dict, specialist_analysis: dict) -> dict:

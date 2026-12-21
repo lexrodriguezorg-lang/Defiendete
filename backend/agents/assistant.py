@@ -8,7 +8,7 @@ Máximo MAX_TURNS turnos; después fuerza la conclusión con lo recopilado.
 """
 
 import json
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -114,9 +114,9 @@ class AssistantAgent:
 
     def __init__(self) -> None:
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
+        self.client = create_client(settings)
         # Haiku para minimizar costos — suficiente para recolección estructurada
-        self.model = "claude-haiku-4-5-20251001"
+        self.model = model_for("triage", settings)
 
     def converse(self, messages: list[dict]) -> dict:
         """

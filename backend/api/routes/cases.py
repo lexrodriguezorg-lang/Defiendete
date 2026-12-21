@@ -570,8 +570,11 @@ async def upload_document(http_request: Request, file: UploadFile = File(...)):
 
     # Procesar con Claude
     try:
-        from anthropic import Anthropic
-        client = Anthropic(api_key=settings.anthropic_api_key)
+        from llm import create_client, model_for
+        model_role = "vision" if content_type.startswith("image/") else "triage"
+        if settings.llm_provider == "ollama" and model_role == "vision" and not settings.ollama_vision_model.strip():
+            return {"success": False, "limit_reached": False, "message": "El modo local no tiene un modelo de visión configurado. Usa un PDF con texto o describe el documento."}
+        client = create_client(settings)
 
         extraction_prompt = (
             "Este documento fue subido por un usuario que necesita asistencia legal en Colombia. "
@@ -619,7 +622,7 @@ async def upload_document(http_request: Request, file: UploadFile = File(...)):
                 }
 
         response = client.messages.create(
-            model="claude-haiku-4-5-20251001",
+            model=model_for(model_role, settings),
             max_tokens=800,
             messages=messages,
         )

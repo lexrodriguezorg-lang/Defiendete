@@ -6,7 +6,7 @@ quejas disciplinarias, denuncias, con estructura jurídica impecable.
 
 import json
 from datetime import datetime
-from anthropic import Anthropic
+from llm import create_client, model_for
 import structlog
 
 from config import get_settings
@@ -103,8 +103,8 @@ class WriterAgent:
 
     def __init__(self):
         settings = get_settings()
-        self.client = Anthropic(api_key=settings.anthropic_api_key)
-        self.model = settings.model_agents
+        self.client = create_client(settings)
+        self.model = model_for("specialist", settings)
 
     def generate_document(
         self,
