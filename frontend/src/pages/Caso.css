@@ -1221,3 +1221,27 @@
   color: var(--text-muted);
   margin: 0;
 }
+
+/* Entrevista y revisión dentro de la conversación existente */
+.intake .chat-messages { max-height: min(42dvh, 420px); min-height: min(28dvh, 280px); }
+.intake .chat-text { overflow-wrap:anywhere; }
+.intake-actions { display:flex; flex-wrap:wrap; gap:8px; margin:12px 0; align-items:center; }
+.intake-actions .entry-chip { display:inline-flex; align-items:center; gap:6px; padding:7px 12px; }
+.intake-actions .review-link { color:var(--cyan); border-color:var(--cyan); margin-left:auto; }
+.intake-review { padding:clamp(16px,4vw,28px); background:var(--bg-card); border-radius:var(--radius-xl); border:1px solid var(--border); color:var(--text-secondary); font-size:var(--text-sm); }
+.intake-review h2 { font-size:var(--text-xl); margin:22px 0 10px; color:var(--text-primary); }
+.intake-row { padding:12px 0; border-bottom:1px solid var(--border); }
+.intake-row > div { display:flex; justify-content:space-between; align-items:center; }
+.intake-row p { white-space:pre-wrap; overflow-wrap:anywhere; margin-top:6px; }
+.intake-row textarea { padding:12px; width:100%; background:var(--bg-base); color:var(--text-primary); border:1px solid var(--border); border-radius:10px; }
+.intake-row button { color:var(--cyan); padding:6px 8px; }
+.intake-review ul { padding-left:20px; list-style:disc; margin-bottom:22px; }
+.intake-review li { margin:6px 0; }
+.intake-alert { color:#f4a72b; margin-top:12px; }
+@media(max-width:600px){
+  .intake .caso-chat__header { margin-bottom:12px; }
+  .intake .chat-messages { padding:12px; }
+  .intake .chat-input { font-size:16px; }
+  .intake .chat-bubble { max-width:96%; }
+  .intake-actions .entry-chip { font-size:13px; }
+}

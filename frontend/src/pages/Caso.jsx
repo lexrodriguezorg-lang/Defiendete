@@ -7,6 +7,7 @@ import {
 } from 'lucide-react'
 import Logo from '../components/ui/Logo'
 import './Caso.css'
+import { esAlimentos, entrevista } from './alimentos'
 
 /* ── Primer mensaje del asistente ── */
 const FIRST_MESSAGE =
@@ -16,6 +17,7 @@ const FIRST_MESSAGE =
 
 /* ── Categorías de entrada ── */
 const CATEGORIES = [
+  { id: 'alimentos', label: 'Alimentos' },
   { id: 'salud',    label: 'Salud y EPS' },
   { id: 'trabajo',  label: 'Trabajo' },
   { id: 'vivienda', label: 'Vivienda' },
@@ -25,6 +27,7 @@ const CATEGORIES = [
 ]
 
 const CATEGORY_GREETINGS = {
+  alimentos: 'Cuéntame qué pasó con la cuota de alimentos. Si recibiste un aviso, puedes copiar el encabezado sin datos personales.',
   salud:    'Cuéntame qué pasó con tu EPS o situación de salud. Estoy aquí para ayudarte.',
   trabajo:  'Cuéntame qué pasó en tu trabajo. Estoy aquí para ayudarte.',
   vivienda: 'Cuéntame qué pasó con tu vivienda o arrendamiento. Estoy aquí para ayudarte.',
@@ -309,13 +312,6 @@ const lsLoad   = ()     => {
   return null
 }
 
-/* ── Fallback offline por turno ── */
-const FALLBACK_REPLIES = [
-  '¿En qué ciudad de Colombia ocurrió esto, qué fecha fue aproximadamente, y qué resultado esperas obtener — recuperar dinero, protección legal u otro?',
-  '¿Tienes algún documento del caso (contrato, carta, historia clínica, capturas de pantalla)? ¿Y hay un monto económico involucrado?',
-  '¿Hay algún plazo legal próximo que debas cumplir o alguna persona o empresa específica involucrada?',
-]
-
 /* ── Conversión chatMessages → formato API ──
    Los mensajes tipo "document" se convierten en mensajes de usuario con el texto extraído */
 const toApiMessages = (messages) =>
@@ -361,6 +357,7 @@ const Caso = () => {
   const navigate  = useNavigate()
   const location  = useLocation()
 
+  const directFood = new URLSearchParams(location.search).get('tema') === 'alimentos'
   /* Texto inicial enviado desde la Landing */
   const pendingInitialTextRef = useRef(location.state?.initialText || '')
 
@@ -369,6 +366,7 @@ const Caso = () => {
 
   /* Chat — si venimos de Landing con texto, siempre empezamos en limpio */
   const [chatMessages, setChatMessages] = useState(() => {
+    if (directFood) return [{role:'assistant', content:CATEGORY_GREETINGS.alimentos}]
     if (location.state?.initialText) { lsClear(); return [{ role: 'assistant', content: FIRST_MESSAGE }] }
     return lsLoad() || [{ role: 'assistant', content: FIRST_MESSAGE }]
   })
@@ -404,16 +402,60 @@ const Caso = () => {
     chatMessages.length === 1 &&
     chatMessages[0]?.content === FIRST_MESSAGE
 
+  // El turno de entrada se clasifica antes de guardar, subir o enviar el relato.
+  const [rows, setRows] = useState([])
+  const [showFile, setShowFile] = useState(false)
+  const [editing, setEditing] = useState(-1)
+  const [draft, setDraft] = useState('')
+  const intake = rows.length ? entrevista(rows) : null
+  const food = !!intake || chatMessages[0].content === CATEGORY_GREETINGS.alimentos
+  const present = (items) => {
+    const next = entrevista(items)
+    setRows(items)
+    setChatMessages([chatMessages[0], ...items.flatMap(x => [
+      { role: 'user', content:x.content }, { role: 'assistant', content:x.reply }
+    ])])
+    setShowFile(!next.next)
+  }
+  const saveCorrection = () => {
+    if (!draft.trim()) return
+    // Recalcular las preguntas y conservar las respuestas anteriores en sus campos.
+    const updated = []
+    for (const [i, item] of rows.entries()) {
+      updated.push({...item, content: i === editing ? draft.trim() : item.content})
+      const following = rows[i+1]
+      updated[i].reply = following ? following.prompt : entrevista(updated).message
+    }
+    present(updated)
+    setShowFile(true)
+    setEditing(-1)
+    setDraft('')
+  }
+  const download = () => {
+    const text = ['Defiéndete · Entrevista de alimentos', intake.focus, intake.caution,
+      'Información declarada, pendiente de verificación', ...intake.stated.map(([k,v])=>k+' — '+v),
+      'Datos pendientes', ...intake.pending, 'Soportes para reunir', ...intake.docs].join('\n\n')
+    const url = URL.createObjectURL(new Blob([text], {type:'text/plain;charset=utf-8'}))
+    const a = document.createElement('a')
+    a.href = url
+    a.download = 'Defiendete-alimentos.txt'
+    a.click()
+    setTimeout(()=>URL.revokeObjectURL(url),1000)
+  }
+
   /* Auto-scroll al último mensaje */
   useEffect(() => {
-    chatEndRef.current?.scrollIntoView({ behavior: 'smooth' })
-  }, [chatMessages, isTyping, isReadingDoc])
+    const panel = chatEndRef.current?.parentElement
+    if (panel) panel.scrollTop = panel.scrollHeight
+    if (showFile) window.scrollTo(0,0)
+  }, [chatMessages, isTyping, isReadingDoc, showFile])
 
   /* Auto-submit del texto inicial proveniente de la Landing */
   useEffect(() => {
     if (pendingInitialTextRef.current) {
       const text = pendingInitialTextRef.current
       pendingInitialTextRef.current = ''
+      navigate(location.pathname + location.search, {replace:true,state:null})
       handleChatSend(text)
     }
   }, []) // eslint-disable-line react-hooks/exhaustive-deps
@@ -516,12 +558,23 @@ const Caso = () => {
     if (!text || isTyping || isReadingDoc) return
     setChatInput('')
 
+    if (food || esAlimentos(text)) {
+      const items = intake ? [...rows] : chatMessages.filter(m=>m.role==='user').map((m,i)=>({
+        key:i?'extra':'relato',content:m.content,reply:'Cuéntame qué pasó con los alimentos.'
+      }))
+      const item = {key:intake?.next?.key || (items.length ? 'extra' : 'relato'),content:text,
+        prompt:intake?.message || 'Cuéntame qué pasó con los alimentos.'}
+      items.push(item)
+      item.reply = entrevista(items).message
+      present(items)
+      return
+    }
     const newMessages = [...chatMessages, { role: 'user', content: text }]
     setChatMessages(newMessages)
     lsSave(newMessages)
     setIsTyping(true)
 
-    const userTurn = newMessages.filter(m => m.role === 'user').length
+
 
     try {
       const res = await fetch('/api/cases/conversar', {
@@ -548,25 +601,11 @@ const Caso = () => {
 
     } catch {
       setIsTyping(false)
-      if (userTurn > 4) {
-        /* Demasiados turnos sin backend → usar mock directamente */
-        const final = [
-          ...newMessages,
-          { role: 'assistant', content: 'Con la información que me compartiste voy a preparar tu diagnóstico inicial.' }
-        ]
-        setChatMessages(final)
-        lsSave(final)
-        goToResult(buildResult({}, newMessages))
-      } else {
-        const reply = FALLBACK_REPLIES[Math.min(userTurn - 1, FALLBACK_REPLIES.length - 1)]
-        const updated = [...newMessages, { role: 'assistant', content: reply }]
-        setChatMessages(updated)
-        lsSave(updated)
-      }
+      const updated = [...newMessages, {role:'assistant', content:'No pude conectar con el servicio de análisis. Puedes volver a intentarlo más tarde.'}]
+      setChatMessages(updated)
     }
   }
 
-  /* ── Subir y procesar documento ── */
   const handleFileUpload = async (e) => {
     const file = e.target.files?.[0]
     if (!file || isTyping || isReadingDoc) return
@@ -676,11 +715,15 @@ const Caso = () => {
   }
 
   const handleReset = () => {
-    const fresh = [{ role: 'assistant', content: FIRST_MESSAGE }]
+    const fresh = [{ role: 'assistant', content: directFood ? CATEGORY_GREETINGS.alimentos : FIRST_MESSAGE }]
     setChatMessages(fresh)
     setChatInput('')
     setEntryInput('')
-    lsSave(fresh)
+    if (!food) lsSave(fresh)
+    setRows([])
+    setShowFile(false)
+    setEditing(-1)
+    setDraft('')
     setResult(null)
     setLeadData({ nombre: '', contacto: '' })
     setPagoMsg(false)
@@ -693,7 +736,7 @@ const Caso = () => {
     const greeting = CATEGORY_GREETINGS[catId]
     const msgs = [{ role: 'assistant', content: greeting }]
     setChatMessages(msgs)
-    lsSave(msgs)
+    if (catId !== 'alimentos') lsSave(msgs)
     // isEntryScreen becomes false → chat view appears automatically
   }
 
@@ -744,7 +787,7 @@ const Caso = () => {
 
             <div className="entry-textarea-wrap">
               <textarea
-                className="entry-textarea"
+                className="entry-textarea" autoComplete="off" spellCheck={false}
                 placeholder="Describe tu situación con tus propias palabras. No necesitas términos legales — solo cuéntame qué pasó..."
                 value={entryInput}
                 onChange={e => setEntryInput(e.target.value)}
@@ -767,7 +810,7 @@ const Caso = () => {
               Continuar <ArrowRight size={18} />
             </button>
 
-            <p className="entry-tagline">Consulta gratis · Estrategia con respaldo legal</p>
+            <p className="entry-tagline">Alimentos · Entrevista y ficha en esta pestaña. Omite nombres, cédulas y radicados.</p>
 
             <div className="entry-separator" />
 
@@ -782,20 +825,20 @@ const Caso = () => {
             </div>
 
             <p className="caso-disclaimer">
-              🔒 Tu información es confidencial — Ley 1581 de 2012. Diagnóstico informativo, no asesoría jurídica.
+              Al cerrar o recargar se pierde la entrevista de alimentos. Puedes descargar tu ficha.
             </p>
           </div>
         )}
 
         {/* ── CHAT CONVERSACIONAL ── */}
         {step === 'chat' && !isEntryScreen && (
-          <div className="caso-chat container-narrow animate-fade-up">
+          <div className={`caso-chat container-narrow animate-fade-up ${food ? "intake" : ""}`}>
 
             <div className="caso-chat__header">
               <div className="chat-header-content">
-                <span className="section-tag">Asistente legal</span>
-                <h1>Cuéntanos qué pasó</h1>
-                <p>El asistente te guiará con preguntas para preparar tu diagnóstico gratuito.</p>
+                <span className="section-tag">{food ? 'Alimentos · Entrevista' : 'Asistente legal'}</span>
+                <h1>{showFile ? 'Tu ficha de alimentos' : 'Cuéntanos qué pasó'}</h1>
+                <p>{food ? (intake?.focus || 'Usa parentescos en lugar de nombres.') : 'El asistente te guiará con preguntas para preparar tu diagnóstico gratuito.'}</p>
               </div>
               <button
                 className="chat-reset-btn"
@@ -822,6 +865,29 @@ const Caso = () => {
               </div>
             )}
 
+            {showFile && intake ? (
+              <section className="intake-review">
+                <p>Información que relataste, pendiente de verificación. Esta ficha no es un diagnóstico.</p>
+                {intake.caution && <p className="intake-alert">{intake.caution}</p>}
+                <h2>Tus respuestas</h2>
+                {intake.stated.map(([label,value],i)=>
+                  <div className="intake-row" key={i}>
+                    <div><strong>{label}</strong>
+                      <button type="button" onClick={()=>{setEditing(i); setDraft(value)}}>Corregir</button>
+                    </div>
+                    {editing===i ? <>
+                      <textarea spellCheck={false} autoComplete="off" aria-label="Corregir respuesta" value={draft} onChange={e=>setDraft(e.target.value)} autoFocus rows={3}/>
+                      <button type="button" disabled={!draft.trim()} onClick={saveCorrection}>Guardar corrección</button>
+                      <button type="button" onClick={()=>setEditing(-1)}>Cancelar</button>
+                    </> : <p>{value}</p>}
+                  </div>
+                )}
+                {!!intake.pending.length && <><h2>Por aclarar</h2><ul>{intake.pending.map(v=><li key={v}>{v}</li>)}</ul></>}
+                <h2>Lo que conviene tener a mano</h2>
+                <ul>{intake.docs.map(v=><li key={v}>{v}</li>)}</ul>
+                <button type="button" className="btn-cta" disabled={editing!==-1} onClick={download}>Descargar ficha</button>
+              </section>
+            ) : <>
             {/* Mensajes */}
             <div className="chat-messages">
               {chatMessages.map((msg, i) => {
@@ -861,8 +927,18 @@ const Caso = () => {
               <div ref={chatEndRef} />
             </div>
 
+            </>}
+            {intake && <div className="intake-actions">
+              {!showFile && intake.next?.choices.map(c=>
+                <button type="button" className="entry-chip" key={c} onClick={()=>handleChatSend(c)}>{c}</button>)}
+              {!showFile && intake.next && !intake.next.choices.includes('No tengo el dato') &&
+                <button className="entry-chip" type="button" onClick={()=>handleChatSend('No tengo el dato')}>No tengo el dato</button>}
+              <button type="button" disabled={editing!==-1} className="entry-chip review-link" onClick={()=>setShowFile(!showFile)}>
+                <FileText size={14}/>{showFile ? 'Volver al chat' : 'Ver ficha y soportes'}
+              </button>
+            </div>}
             {/* Input del chat o formulario de registro inline */}
-            {isAwaitingReg ? (
+            {showFile ? null : isAwaitingReg ? (
               <form className="chat-reg-form" onSubmit={handleRegSubmit}>
                 <input
                   className="chat-reg-input"
@@ -891,6 +967,7 @@ const Caso = () => {
             ) : (
               <div className="chat-input-wrap">
 
+                {!food && <>
                 {/* Botón de adjuntar — solo escritorio, habilitado tras el primer turno */}
                 <button
                   className="chat-upload-btn"
@@ -910,10 +987,13 @@ const Caso = () => {
                   style={{ display: 'none' }}
                   onChange={handleFileUpload}
                 />
+                </>}
 
                 <textarea
                   className="chat-input"
-                  placeholder="Escribe aquí tu situación... (Enter para enviar, Shift+Enter nueva línea)"
+                  placeholder={food ? 'Escribe tu respuesta sin datos de identificación…' : 'Escribe aquí tu situación... (Enter para enviar, Shift+Enter nueva línea)'}
+                  spellCheck={food ? false : undefined}
+                  autoComplete="off"
                   value={chatInput}
                   onChange={e => setChatInput(e.target.value)}
                   onKeyDown={e => {
@@ -938,7 +1018,7 @@ const Caso = () => {
             )}
 
             <p className="caso-disclaimer">
-              🔒 Tu información es confidencial — Ley 1581 de 2012. Diagnóstico informativo, no asesoría jurídica.
+              {food ? 'Solo en esta pestaña. Descarga la ficha antes de salir o recargar. Sin cobros ni envío de documentos.' : 'Diagnóstico informativo, no asesoría jurídica.'}
             </p>
           </div>
         )}
