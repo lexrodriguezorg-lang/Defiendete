@@ -1,3 +1,215 @@
-"""Ruta placeholder — implementar en siguientes fases."""
-from fastapi import APIRouter
+"""Chat ciudadano. El servidor decide titular, actuación, historial y evidencia."""
+import asyncio
+import io
+import json
+import logging
+import os
+import re
+import time
+import uuid
+from status_lina import record
+from logging.handlers import RotatingFileHandler
+
+import httpx
+import psutil
+from fastapi import APIRouter, Depends, HTTPException, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from agents.assistant import messages, check, Unsupported
+from api.routes.auth import get_current_user
+from config import get_settings
+from db.workspace import database, seal, unseal
+from llm import _validate_local
+from rag.lina import search
+
 router = APIRouter()
+busy = set()
+log = logging.getLogger("lina.metrics")
+log.setLevel(logging.INFO)
+logging.getLogger("httpx").setLevel(logging.WARNING)
+
+
+def audit(stats):
+    try:
+        if not log.handlers and os.getenv("LINA_LOG"):
+            log.addHandler(RotatingFileHandler(os.environ["LINA_LOG"], maxBytes=500000,
+                           backupCount=2, encoding="utf-8"))
+        stats["at"] = int(time.time())
+        stats["backend_mib"] = round(psutil.Process().memory_info().rss/1048576)
+        record("Último turno de Lina",**stats)
+        log.info(json.dumps(stats))
+    except Exception:
+        log.warning("metrics_unavailable")
+
+
+def endpoint():
+    s=get_settings()
+    if (s.llm_provider!="ollama" or s.ollama_model not in {"lina","lina:latest"}
+            or s.embedding_provider!="local" or _validate_local(s)!="http://127.0.0.1:11434"):
+        raise HTTPException(503,"Lina solo admite inferencia local.")
+    return s.ollama_base_url.rstrip("/")
+
+
+def citizen(user=Depends(get_current_user)):
+    if user["role"]!="ciudadano":
+        raise HTTPException(403,"El chat es privado para el ciudadano.")
+    return user["email"]
+
+
+def scope(db, owner, case):
+    db.execute("""CREATE TABLE IF NOT EXISTS lina_turns(
+        owner TEXT, thread TEXT, seq INTEGER, request TEXT, payload BLOB NOT NULL,
+        PRIMARY KEY(owner, thread, seq), UNIQUE(owner, thread, request))""")
+    row=db.execute("SELECT payload FROM workspaces WHERE owner=?",(owner,)).fetchone()
+    if row:
+        for item in unseal(row[0])["processes"]:
+            if item["id"]==case:
+                return item
+    raise HTTPException(404,"Actuación no disponible.")
+
+
+def read(owner, case, limit=None):
+    with database() as db:
+        card=scope(db,owner,case)
+        rows=db.execute("""SELECT seq,payload,request FROM lina_turns
+                 WHERE owner=? AND thread=? ORDER BY seq DESC LIMIT ?""",
+                 (owner,case,limit or -1)).fetchall()
+    return card,[dict(unseal(r["payload"]),request=r["request"]) for r in reversed(rows)],rows[0]["seq"] if rows else 0
+
+
+def save(owner, case, revision, request, value):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        scope(db,owner,case)
+        db.execute("INSERT INTO lina_turns VALUES(?,?,?,?,?)",
+                   (owner,case,revision+1,request,seal(value)))
+
+
+class Turn(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    text: str = Field(min_length=1,max_length=4500)
+    thread: str = Field(min_length=1,max_length=120)
+    revision: int = Field(ge=0)
+    request: uuid.UUID
+    document: str = Field(default="",max_length=3200)
+
+
+@router.get("/lina")
+def history(thread:str, owner=Depends(citizen)):
+    _,turns,revision=read(owner,thread)
+    return {"turns":turns,"revision":revision}
+
+
+@router.post("/extract")
+def extract(file:UploadFile, owner=Depends(citizen)):
+    raw=file.file.read(5242881)
+    if not 0<len(raw)<=5242880:
+        raise HTTPException(413,"El archivo debe pesar entre 1 byte y 5 MB.")
+    try:
+        if raw.startswith(b"%PDF"):
+            from pypdf import PdfReader
+            pdf=PdfReader(io.BytesIO(raw))
+            if pdf.is_encrypted or len(pdf.pages)>40:
+                raise ValueError
+            out="\n".join(f"Pág. {i+1} · {t}" for i,page in enumerate(pdf.pages)
+                          if (t:=(page.extract_text() or "").strip()))
+        elif (file.filename or "").lower().endswith(".txt"):
+            out=raw.decode("utf-8-sig").strip()
+        else:
+            raise ValueError
+        if not out or "\0" in out: raise ValueError
+        return {"text":out[:3200],"partial":len(out)>3200}
+    except Exception:
+        raise HTTPException(422,"Se requiere TXT UTF-8 o PDF con texto, sin contraseña, hasta 40 páginas. Sin OCR.")
+
+
+def event(**value):
+    return json.dumps(value,ensure_ascii=False)+"\n"
+
+
+class Incomplete(Exception):
+    pass
+
+
+async def generate(turn, owner, card, previous, base):
+    start=time.monotonic()
+    stats={"result":"cancelled","source_count":0}
+    def elapsed(): return round((time.monotonic()-start)*1000)
+    try:
+        async with httpx.AsyncClient(base_url=base,trust_env=False,timeout=httpx.Timeout(180,connect=4)) as c:
+            model=(await c.post("/api/show",json={"model":"lina"})).raise_for_status().json()
+            if model.get("remote_host") or model.get("remote_model"):
+                raise Incomplete
+            before=elapsed()
+            source,hits=await asyncio.to_thread(search,turn.text+" "+card["title"])
+            stats.update(source_count=len(hits),retrieval_ms=elapsed()-before,source=source)
+            prompt=messages(model.get("system") or "",card,previous,turn.text,hits,turn.document)
+            omitted=len(prompt)-2<2*turn.revision
+            yield event(source=source,windowed=omitted)
+            data={"model":"lina","stream":True,"messages":prompt,
+                  "options":{"num_ctx":8192,"num_predict":2048,"temperature":0.25}}
+            pending=answer=""
+            async with c.stream("POST","/api/chat",json=data) as response:
+                response.raise_for_status()
+                async for line in response.aiter_lines():
+                    if not line: continue
+                    frame=json.loads(line)
+                    msg=frame.get("message") or {}
+                    if frame.get("error") or msg.get("tool_calls") or frame.get("model") not in ("lina","lina:latest"):
+                        raise Incomplete
+                    pending+=msg.get("content","")
+                    if pending: stats.setdefault("first_token_ms",elapsed())
+                    done=frame.get("done") is True
+                    if done and frame.get("done_reason") not in (None,"stop"):
+                        raise Incomplete
+                    # Hasta tener una oración completa, una afirmación falsa podría salir partida.
+                    cut=max((m.end() for m in re.finditer(r"[.!?](?=\s)|\n",pending)),default=0)
+                    if done: cut=len(pending)
+                    if cut:
+                        part,pending=pending[:cut],pending[cut:]
+                        answer+=part
+                        check(answer,len(hits))
+                        stats.setdefault("first_visible_ms",elapsed())
+                        yield event(delta=part)
+                    if done:
+                        if not answer.strip():raise Incomplete
+                        stats.update(input_tokens=frame.get("prompt_eval_count"),output_tokens=frame.get("eval_count"),
+                                     eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
+                        break
+                else: raise Incomplete
+            try:
+                ps=(await c.get("/api/ps",timeout=1)).json()["models"]
+                stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
+            except Exception:
+                pass
+            value=dict(text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
+            save(owner,turn.thread,turn.revision,str(turn.request),value)
+            stats["result"]="ok"
+            yield event(done=True,revision=turn.revision+1,hits=hits)
+    except Exception as exc:
+        stats["result"]=type(exc).__name__
+        detail="No se completó el turno. Recarga el historial antes de reintentar."
+        if isinstance(exc,Unsupported):
+            detail="Salida retenida por una afirmación o referencia sin respaldo. Reformula la pregunta."
+        elif isinstance(exc,httpx.HTTPError):
+            detail="No se pudo completar la conexión con Lina en Ollama. Revisa el arranque."
+        elif isinstance(exc,Incomplete):
+            detail="La generación quedó incompleta o no era de Lina local. Prueba una petición más breve."
+        yield event(error=detail)
+    finally:
+        stats["elapsed_ms"]=elapsed()
+        busy.discard((owner,turn.thread))
+        audit(stats)
+
+
+@router.post("/lina")
+async def converse(turn:Turn,owner=Depends(citizen)):
+    base=endpoint()
+    if not turn.text.strip(): raise HTTPException(422,"Escribe un mensaje.")
+    key=(owner,turn.thread)
+    card,old,n=read(*key,limit=60)
+    if key in busy or turn.revision!=n or any(t["request"]==str(turn.request) for t in old):
+        raise HTTPException(409,"Otro turno está en curso o ya se guardó. Recarga el historial.")
+    busy.add(key)
+    return StreamingResponse(generate(turn,owner,card,old,base),media_type="application/x-ndjson")

@@ -1,3 +1,4 @@
+import {startDraft} from './draft'
 /**
  * Landing.jsx v2
  *
@@ -38,7 +39,7 @@ const EntryBox = ({ trustText = 'El diagnóstico es gratuito', btnText = 'Analiz
   const send = () => {
     const t = text.trim()
     if (!t) return
-    navigate('/caso', { state: { initialText: t } })
+    navigate('/caso', { state: { draftId: startDraft(t) } })
   }
 
   return (

@@ -4,11 +4,14 @@ import sys
 import logging
 
 from fastapi import FastAPI
-from fastapi.middleware.cors import CORSMiddleware
+from pathlib import Path
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
+from starlette.middleware.trustedhost import TrustedHostMiddleware
 import structlog
 
 from config import get_settings
-from api.routes import auth, cases, payments, documents, chat
+from api.routes import auth, workspace, chat
 
 settings = get_settings()
 
@@ -69,33 +72,33 @@ app = FastAPI(
     redoc_url="/redoc" if settings.debug else None,
 )
 
-# CORS
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"] if settings.debug else ["https://defiendete.co"],
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
+# El perfil de validación monta solo las rutas activas de Lina.
+app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1","localhost"])
 
-# Rutas
-app.include_router(auth.router, prefix="/api/auth", tags=["Autenticación"])
-app.include_router(cases.router, prefix="/api/cases", tags=["Casos"])
-app.include_router(payments.router, prefix="/api/payments", tags=["Pagos"])
-app.include_router(documents.router, prefix="/api/documents", tags=["Documentos"])
-app.include_router(chat.router, prefix="/api/chat", tags=["Chat"])
+@app.middleware("http")
+async def local(request, call_next):
+    origin = request.headers.get("origin")
+    if origin and origin not in {str(request.base_url).rstrip("/"), "http://127.0.0.1:3010"}:
+        return JSONResponse({"detail":"Origen no permitido"}, 403)
+    reply = await call_next(request)
+    reply.headers.update({"Cache-Control":"no-store", "X-Content-Type-Options":"nosniff",
+        "Referrer-Policy":"no-referrer", "X-Frame-Options":"DENY",
+        "Content-Security-Policy":"default-src 'self'; img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; frame-ancestors 'none'; base-uri 'none'"})
+    return reply
 
-
-@app.get("/")
-async def root():
-    return {
-        "name": settings.app_name,
-        "version": "0.1.0",
-        "status": "running",
-        "message": "Plataforma de asistencia legal inteligente para Colombia",
-    }
-
+app.include_router(auth.router, prefix="/api/auth")
+app.include_router(workspace.router, prefix="/api/workspace")
+app.include_router(chat.router, prefix="/api/chat")
 
 @app.get("/health")
 async def health():
-    return {"status": "ok"}
+    return {"service":"defiendete-lina-local","version":"02","status":"ok"}
+
+dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
+if (dist/"assets").is_dir():
+    app.mount("/assets", StaticFiles(directory=dist/"assets"))
+    @app.get("/{path:path}")
+    async def ui(path: str):
+        if path.split("/")[0] == "api":
+            return JSONResponse({"detail":"Ruta no disponible"}, 404)
+        return FileResponse(dist/"index.html")

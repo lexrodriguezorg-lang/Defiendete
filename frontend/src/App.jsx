@@ -57,7 +57,7 @@ const App = () => {
           />
 
           {/* ── Funnel — usa su propio layout ── */}
-          <Route path="/caso" element={<Caso />} />
+          <Route path="/caso" element={<PrivateRoute role="ciudadano"><Caso /></PrivateRoute>} />
 
           {/* ── Auth ── */}
           <Route path="/login"    element={<GuestRoute><Login /></GuestRoute>} />
@@ -69,7 +69,7 @@ const App = () => {
             path="/dashboard/usuario"
             element={
               <PrivateRoute role="ciudadano">
-                <><Navbar /><DashboardUsuario /></>
+                <DashboardUsuario />
               </PrivateRoute>
             }
           />
@@ -77,7 +77,7 @@ const App = () => {
             path="/dashboard/abogado"
             element={
               <PrivateRoute role="abogado">
-                <><Navbar /><DashboardAbogado /></>
+                <DashboardUsuario />
               </PrivateRoute>
             }
           />

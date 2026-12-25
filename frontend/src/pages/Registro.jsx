@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { Link, useNavigate } from 'react-router-dom'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Scale, UserRound, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
 import Logo from '../components/ui/Logo'
@@ -7,6 +7,7 @@ import './Auth.css'
 
 const Registro = () => {
   const { register } = useAuth()
+  const location = useLocation()
   const navigate      = useNavigate()
 
   const [role,     setRole]     = useState('ciudadano')
@@ -22,7 +23,7 @@ const Registro = () => {
     if (!nombre.trim())           return 'Ingresa tu nombre completo.'
     if (!email.includes('@'))     return 'Ingresa un correo válido.'
     if (role === 'abogado' && !tp.trim()) return 'Ingresa tu número de Tarjeta Profesional.'
-    if (password.length < 6)     return 'La contraseña debe tener mínimo 6 caracteres.'
+    if (password.length < 10)     return 'La contraseña debe tener mínimo 10 caracteres.'
     if (password !== confirm)     return 'Las contraseñas no coinciden.'
     return null
   }
@@ -38,7 +39,7 @@ const Registro = () => {
     setLoading(false)
 
     if (result.ok) {
-      navigate(result.role === 'abogado' ? '/dashboard/abogado' : '/dashboard/usuario', { replace: true })
+      navigate(result.role === 'abogado' ? '/dashboard/abogado' : '/caso', { replace: true, state: location.state })
     } else {
       setError(result.error)
     }
@@ -54,7 +55,7 @@ const Registro = () => {
 
         <div className="auth-heading">
           <h1>Crea tu cuenta</h1>
-          <p>Diagnóstico gratuito + acceso a tus documentos desde cualquier dispositivo</p>
+          <p>Piloto local · Crea una cuenta de prueba en este equipo</p>
         </div>
 
         {/* Selector de rol */}
@@ -75,7 +76,7 @@ const Registro = () => {
           >
             <span className="auth-role-icon"><Scale size={22} /></span>
             <span className="auth-role-label">Soy Abogado</span>
-            <span className="auth-role-sub">Quiero acceder a leads</span>
+            <span className="auth-role-sub">Acceso por autorización</span>
           </button>
         </div>
 
@@ -128,7 +129,7 @@ const Registro = () => {
             <input
               id="reg-password"
               type="password"
-              placeholder="Mínimo 6 caracteres"
+              placeholder="Mínimo 10 caracteres"
               value={password}
               onChange={e => setPassword(e.target.value)}
               autoComplete="new-password"
@@ -165,29 +166,9 @@ const Registro = () => {
           </div>
         </form>
 
-        {/* Beneficios rápidos */}
-        <div className="auth-demo">
-          <div className="auth-demo-title">
-            {role === 'ciudadano' ? 'Incluye con tu cuenta' : 'Beneficios para socios'}
-          </div>
-          {role === 'ciudadano' ? (
-            <>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Diagnóstico legal gratuito</span></div>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Bóveda de documentos cifrada</span></div>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Seguimiento de tus casos</span></div>
-            </>
-          ) : (
-            <>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Leads pre-analizados por IA</span></div>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Alertas de vencimientos legales</span></div>
-              <div className="auth-demo-row"><CheckCircle2 size={12} color="#22D3A0" /> <span>Generador de minutas y formatos</span></div>
-            </>
-          )}
-        </div>
-
         <div className="auth-footer">
           ¿Ya tienes cuenta?{' '}
-          <Link to="/login">Inicia sesión</Link>
+          <Link to="/login" state={location.state}>Inicia sesión</Link>
         </div>
 
       </div>

@@ -1221,3 +1221,21 @@
   color: var(--text-muted);
   margin: 0;
 }
+
+.lina-controls {display:flex;gap:10px;align-items:center;margin-bottom:18px;flex-wrap:wrap}
+.lina-controls select {max-width:100%;flex:1;min-width:140px;background:var(--bg-card);color:inherit;border:1px solid var(--border);padding:9px;border-radius:9px}
+.lina-turn {display:flex;flex-direction:column;gap:12px}
+.caso-page small {display:block;color:var(--text-muted);margin-top:6px}
+.caso-page details {font-size:13px;cursor:pointer;margin-top:8px}
+.caso-page .chat-text,.caso-page h1 {overflow-wrap:anywhere;min-width:0}
+.caso-page .caso-disclaimer {margin-top:18px}
+.caso-page a:not(:first-child),.caso-page .caso-disclaimer a {color:var(--cyan-light)}
+.caso-page button:disabled {opacity:.55;cursor:default}
+@media(max-width:550px){.caso-header__inner {font-size:13px}.caso-header__inner .entry-chip {padding:6px}.caso-page .chat-bubble{max-width:96%}}
+.caso-page .entry-chip {display:inline-flex;align-items:center;gap:6px;opacity:1;color:var(--text-secondary);border-color:var(--border)}
+.caso-page .entry-btn {display:flex;align-items:center;justify-content:center;gap:10px;background:var(--cyan);color:var(--black);padding:14px;border-radius:var(--radius-lg);font-weight:600}
+.caso-page .entry-btn:hover:enabled {background:var(--cyan-light)}
+.caso-page .lina-controls {margin-bottom:26px}
+.caso-page .chat-input {min-width:0}
+.caso-page .chat-text small {color:var(--text-secondary)}
+.caso-page .auth-error button {color:inherit;text-decoration:underline}

@@ -9,13 +9,13 @@ class Settings(BaseSettings):
     # App
     app_name: str = "Defiéndete"
     app_env: str = "development"
-    debug: bool = True
+    debug: bool = False
     secret_key: str = "cambiar-en-produccion"
 
     # Proveedor de inferencia: Anthropic en nube o modo local de desarrollo.
-    llm_provider: Literal["anthropic", "ollama"] = "anthropic"
+    llm_provider: Literal["anthropic", "ollama"] = "ollama"
     ollama_base_url: str = "http://127.0.0.1:11434"
-    ollama_model: str = ""
+    ollama_model: str = "lina"
     ollama_vision_model: str = ""
 
     # Anthropic
@@ -25,7 +25,7 @@ class Settings(BaseSettings):
     model_auditor: str = "claude-opus-4-8"           # auditoría final
 
     # Qdrant
-    qdrant_host: str = "localhost"
+    qdrant_host: str = "127.0.0.1"
     qdrant_port: int = 6333
     qdrant_collection: str = "corpus_legal"
     qdrant_embedding_dim: int = 384   # paraphrase-multilingual-MiniLM-L12-v2

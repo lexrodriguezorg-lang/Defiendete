@@ -156,41 +156,6 @@ class GenerateStrategyResponse(BaseModel):
     error: Optional[str] = None
 
 
-# === Schemas del Asistente ===
-
-class MessageItem(BaseModel):
-    """Un mensaje del historial de conversación."""
-    role: str = Field(..., description="'user' o 'assistant'")
-    content: str = Field(..., min_length=1)
-
-
-class ConversarRequest(BaseModel):
-    """Solicitud al agente asistente conversacional."""
-    messages: list[MessageItem] = Field(
-        ...,
-        min_length=1,
-        description="Historial completo de mensajes (incluye el saludo inicial del asistente)",
-    )
-
-
-class ConversarResponse(BaseModel):
-    """Respuesta del agente asistente."""
-    info_completa: bool
-    # Cuando info_completa = False
-    siguiente_pregunta: Optional[str] = None
-    info_recolectada_hasta_ahora: Optional[dict] = None
-    # Cuando info_completa = True
-    mensaje_usuario: Optional[str] = None
-    caso_estructurado: Optional[dict] = None
-    # Resultado del triaje (solo cuando info_completa = True y el triaje tuvo éxito)
-    triage_result: Optional[dict] = None
-    rama: Optional[str] = None
-    urgencia: Optional[str] = None
-    diagnosis_formatted: Optional[str] = None
-    payment_required_for: Optional[list[str]] = None
-    estrategia_incluye: Optional[list[str]] = None   # lista de lo que incluye la estrategia paga
-
-
 class RegisterLeadRequest(BaseModel):
     """Solicitud de registro de lead con verificación anti-abuso."""
     nombre: str = Field(..., min_length=1, max_length=200)
@@ -205,39 +170,6 @@ class RegisterLeadResponse(BaseModel):
     allowed: bool
     message: Optional[str] = None
     dias_restantes: Optional[int] = None
-
-
-# === Rate limiting (Redis) ===
-
-async def _check_rate_limit(request: Request) -> tuple[bool, str]:
-    """
-    1 conversación gratuita por IP cada 24h.
-    Usa Redis con SET NX (atómico). Falla silenciosamente si Redis no está disponible.
-    """
-    try:
-        import redis.asyncio as aioredis
-        settings = get_settings()
-        client_ip = getattr(request.client, "host", "unknown")
-        key = f"diag_limit:{client_ip}"
-
-        async with aioredis.from_url(settings.redis_url, decode_responses=True) as r:
-            # SET key value EX 86400 NX — atómico, solo setea si no existe
-            set_ok = await r.set(key, "1", ex=86400, nx=True)
-            if set_ok:
-                logger.info("rate_limit_new", ip=client_ip)
-                return True, ""
-
-            ttl = await r.ttl(key)
-            horas = max(1, ttl // 3600)
-            logger.info("rate_limit_blocked", ip=client_ip, ttl_seconds=ttl)
-            return False, (
-                f"Ya iniciaste un diagnóstico hoy. "
-                f"Continúa con tu caso anterior o vuelve en {horas} hora(s)."
-            )
-    except Exception as e:
-        # Redis no disponible — permitir siempre (falla silenciosa)
-        logger.warning("rate_limit_redis_error", error=str(e))
-        return True, ""
 
 
 # ── Helpers ──────────────────────────────────────────────────────────────────
@@ -396,106 +328,6 @@ async def process_case(request: FullPipelineRequest):
         logger.error("process_endpoint_error", error=str(e))
         raise HTTPException(
             status_code=500, detail=f"Error en procesamiento: {str(e)}"
-        )
-
-
-@router.post("/conversar", response_model=ConversarResponse)
-async def conversar(http_request: Request, payload: ConversarRequest):
-    """
-    Agente conversacional de recolección de información legal.
-
-    Recibe el historial de mensajes y devuelve la siguiente respuesta
-    del asistente. Cuando info_completa=True, ejecuta automáticamente
-    el triaje legal y devuelve el diagnóstico inicial.
-
-    Límites:
-    - Máximo 5 turnos de usuario (costo-eficiente)
-    - 1 conversación gratuita por IP cada 24h (requiere Redis)
-    """
-    from agents.assistant import AssistantAgent
-    from agents.triage import TriageAgent
-
-    messages = [{"role": m.role, "content": m.content} for m in payload.messages]
-    user_turns = sum(1 for m in messages if m["role"] == "user")
-
-    # Rate limit — solo en el primer turno del usuario
-    if user_turns == 1:
-        allowed, limit_msg = await _check_rate_limit(http_request)
-        if not allowed:
-            raise HTTPException(status_code=429, detail=limit_msg)
-
-    # Paso 1 — Asistente recolecta información
-    try:
-        assistant = AssistantAgent()
-        result = assistant.converse(messages)
-    except Exception as e:
-        logger.error("conversar_assistant_error", error=str(e))
-        raise HTTPException(status_code=500, detail=f"Error en asistente: {str(e)}")
-
-    # Paso 2 — Información incompleta → devolver siguiente pregunta
-    if not result.get("info_completa"):
-        logger.info(
-            "conversar_turn",
-            ip=getattr(http_request.client, "host", "?"),
-            turn=user_turns,
-            info_completa=False,
-        )
-        return ConversarResponse(
-            info_completa=False,
-            siguiente_pregunta=result.get(
-                "siguiente_pregunta",
-                "¿Podrías contarme un poco más sobre tu situación?"
-            ),
-            info_recolectada_hasta_ahora=result.get("info_recolectada_hasta_ahora", {}),
-        )
-
-    # Paso 3 — info_completa=True → ejecutar triaje automáticamente
-    caso = result.get("caso_estructurado", {})
-    relato = caso.get("hechos") or " ".join(
-        m["content"] for m in messages if m["role"] == "user"
-    )
-
-    try:
-        triage_agent = TriageAgent()
-        triage = triage_agent.diagnose(
-            user_story=relato,
-            user_context={
-                "ciudad": caso.get("ciudad", ""),
-                "tipo": caso.get("tipo", ""),
-                "urgencia_declarada": caso.get("urgencia", ""),
-            },
-        )
-        clasificacion = triage.get("clasificacion", {})
-        formatted = triage_agent.format_free_diagnosis(triage)
-
-        logger.info(
-            "conversar_complete",
-            ip=getattr(http_request.client, "host", "?"),
-            turns=user_turns,
-            rama=clasificacion.get("rama_derecho", ""),
-            urgencia=clasificacion.get("urgencia", ""),
-            with_documents=any(m.get("role") == "document" for m in messages if isinstance(m, dict)),
-        )
-
-        return ConversarResponse(
-            info_completa=True,
-            mensaje_usuario=result.get("mensaje_usuario", ""),
-            caso_estructurado=caso,
-            triage_result=triage,
-            rama=clasificacion.get("rama_derecho", ""),
-            urgencia=clasificacion.get("urgencia", ""),
-            diagnosis_formatted=formatted,
-            payment_required_for=triage.get("requiere_pago_para", []),
-            estrategia_incluye=triage.get("estrategia_incluye"),
-        )
-
-    except Exception as e:
-        logger.error("conversar_triage_error", error=str(e))
-        # Devolver info del asistente aunque el triaje falle
-        return ConversarResponse(
-            info_completa=True,
-            mensaje_usuario=result.get("mensaje_usuario", ""),
-            caso_estructurado=caso,
         )
 
 

@@ -1,3 +1,8 @@
+# Lina local 02 · Rama de validación
+Lee [las instrucciones de arranque](LEEME.txt) y [el plan de aceptación](docs/LINA-02.md). Para el piloto usa INICIAR.cmd. La documentación siguiente describe el desarrollo anterior y sus servicios inactivos en esta rama.
+
+---
+
 # ⚖️ Defiéndete — Servicio Legal Digital
 
 **Plataforma de asistencia legal inteligente para Colombia.**

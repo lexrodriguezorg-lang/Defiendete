@@ -1,4 +1,4 @@
-import { Navigate } from 'react-router-dom'
+import { Navigate, useLocation } from 'react-router-dom'
 import { useAuth } from '../../context/AuthContext'
 
 /**
@@ -6,6 +6,7 @@ import { useAuth } from '../../context/AuthContext'
  * @param {string} role  — 'ciudadano' | 'abogado' | undefined (cualquiera)
  */
 const PrivateRoute = ({ children, role }) => {
+  const location = useLocation()
   const { isAuthenticated, user, loading } = useAuth()
 
   // Muestra un loader mínimo mientras AuthContext hidrata desde localStorage
@@ -20,7 +21,7 @@ const PrivateRoute = ({ children, role }) => {
     </div>
   )
 
-  if (!isAuthenticated) return <Navigate to="/login" replace />
+  if (!isAuthenticated) return <Navigate to="/login" state={location.state} replace />
 
   /* Si la ruta exige un rol específico y el usuario tiene otro, redirige a su dashboard */
   if (role && user?.role !== role) {

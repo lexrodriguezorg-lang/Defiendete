@@ -26,7 +26,7 @@ class CorpusLegalDB:
         self.client = QdrantClient(
             host=settings.qdrant_host,
             port=settings.qdrant_port,
-            check_compatibility=False,
+            check_compatibility=False, timeout=4, trust_env=False,
         )
         self.collection = settings.qdrant_collection
         self.embedding_dim = settings.qdrant_embedding_dim

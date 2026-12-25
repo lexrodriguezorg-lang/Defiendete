@@ -28,6 +28,7 @@ class LegalRetriever:
         tipo: Optional[str] = None,
         numero: Optional[str] = None,
         top_k: Optional[int] = None,
+        strict: bool = False,
     ) -> list[dict]:
         """
         Búsqueda semántica en el corpus legal.
@@ -61,7 +62,6 @@ class LegalRetriever:
 
             logger.info(
                 "retrieval_complete",
-                query=query[:100],
                 rama=rama,
                 results_count=len(results),
             )
@@ -69,10 +69,11 @@ class LegalRetriever:
             return results
 
         except Exception as e:
+            if strict:
+                raise
             logger.warning(
                 "retrieval_qdrant_unavailable",
-                error=str(e),
-                query=query[:100],
+                error=type(e).__name__,
             )
             return []
 
