@@ -6,6 +6,22 @@ set PYTHONUTF8=1
 set PYTHONPATH=
 set PYTHONHOME=
 set PIP_DISABLE_PIP_VERSION_CHECK=1
+if exist ".git" if exist "scripts\lina_git.py" (
+    py -3.12 -c "import struct; assert struct.calcsize('P')==8" >nul 2>&1
+    if errorlevel 1 (
+        python -c "import sys, struct; assert sys.version_info[:2]==(3,12) and struct.calcsize('P')==8" >nul 2>&1
+        if errorlevel 1 goto falta
+        python -u scripts\lina_git.py %1
+    ) else (
+        py -3.12 -u scripts\lina_git.py %1
+    )
+    if errorlevel 1 (
+        echo No se completo el inicio. Revisa el mensaje anterior.
+        pause
+        exit /b 1
+    )
+    exit /b 0
+)
 set "PY=.venv-lina\Scripts\python.exe"
 if exist "%PY%" goto instalar
 echo Preparando el entorno privado de Lina...
