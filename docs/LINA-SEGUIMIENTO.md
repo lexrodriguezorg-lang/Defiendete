@@ -27,3 +27,7 @@ Se conserva el historial guardado. Al cambiar de protocolo, las respuestas de in
 ## Integración 07 · Incidente del piloto
 
 La interfaz comunicó seis mensajes localizados, un fallo de lectura y solo encabezado como fuente. La respuesta atribuyó intenciones sin respaldo. El aviso anterior no identifica el fallo exacto. Se restringió la elección a referencias disponibles y se permite elegir otro mensaje tras un error. Se distinguieron errores de conexión, permisos, respuesta HTTP y formatos. No se cambió el Modelfile ni se añadieron reglas de intención por palabras.
+
+## Integración 08 · Bloqueo de salida
+
+La captura 07 confirma el bloqueo de una salida, sin mostrar el fragmento, la cuenta ni las acciones ejecutadas. Se separa el estado de Gmail del permiso puntual. Las respuestas antiguas con solo encabezados quedan plegadas y fuera del contexto de respuestas. Se mantienen las declaraciones y los datos originales. Si dos generaciones con extractos no superan la validación se muestran las fuentes sin interpretación.

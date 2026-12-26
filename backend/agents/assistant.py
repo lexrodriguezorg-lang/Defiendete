@@ -53,6 +53,8 @@ def claims(process):
 
 def messages(persona, process, previous, text, hits, document):
     system = "\n".join((persona, LIMITS, DIALOGUE))
+    if not any(h.get("gmail_id") for h in hits):
+        system += "\nNo recibiste correos de Gmail en este turno. Si necesitas acceso, explica cómo activar Gmail junto al mensaje. No atribuyas al buzón datos del historial."
     if hits:
         system += "\n" + SOURCES
     if document and not any(h.get("tipo")=="adjunto" for h in hits):
@@ -61,7 +63,7 @@ def messages(persona, process, previous, text, hits, document):
     if claims(process):
         data["ficha declarada"] = claims(process)
     if hits:
-        data["evidencias"] = [dict(h, numero=i) for i,h in enumerate(hits,1)]
+        data["evidencias"] = [dict({k:v for k,v in h.items() if k!="gmail_id"}, numero=i) for i,h in enumerate(hits,1)]
     history = []
     # Conserva las declaraciones incluso si las respuestas antiguas fueron extensas.
     # No reintroducir respuestas con el protocolo anterior.
@@ -74,7 +76,7 @@ def messages(persona, process, previous, text, hits, document):
         raise ValueError("Contexto excesivo")
     recent = []
     for p in reversed(pairs):
-        if "research" in p and p.get("protocol") != 7:
+        if "research" in p and p.get("protocol") != 8:
             break
         q, a = p["text"], p.get("answer","")
         if not a or len(q)+100 > budget*0.65:

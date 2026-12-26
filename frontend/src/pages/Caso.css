@@ -1324,3 +1324,12 @@
 .ln .ln-tools .ln-send{flex:none}
 .ln .ln-tools button{white-space:nowrap}
 @media(max-width:360px){.ln-tools button:first-child span{display:none}}
+.ln .ln-mark{width:20px;height:16px;flex:none;filter:drop-shadow(0 0 5px #4bcea54a)}
+.ln .ln-tools .ln-gmail{gap:7px;font-size:13px;border:1px solid #dde4e4;border-radius:20px;padding:7px 11px;font-weight:600}
+.ln .ln-tools .ln-gmail[data-connected=true]{color:#12665c;background:#e8f9f3;border-color:#94d5c4;box-shadow:0 0 9px #29caae24}
+.ln .ln-tools .ln-gmail[aria-pressed=true]{color:white;background:#075f55;border-color:#075f55;opacity:1}
+.ln .ln-tools .ln-gmail[aria-pressed=true] .ln-mark{background:white;padding:3px;width:24px;height:20px;border-radius:6px}
+.ln .ln-bottom>small{overflow-wrap:anywhere}
+.ln details.ln-alert summary{color:inherit}
+@media(max-width:420px){.ln .ln-tools button:first-child span{display:none}.ln .ln-tools .ln-gmail{font-size:12px;padding:7px 9px}}
+.ln-answer blockquote{margin:14px 0 6px;border-left:3px solid #57ab9e;padding:7px 14px;background:#edf6f3;color:#20423e;white-space:pre-wrap}

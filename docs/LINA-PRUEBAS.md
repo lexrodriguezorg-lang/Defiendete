@@ -35,3 +35,7 @@ Prueba manual con datos ficticios. Aclarar que otra persona solicitó el présta
 ## Integración 07
 
 50 pruebas de backend, 5 del actualizador y 3 de transmisión. Casos nuevos de bloqueo por falta de contenido, elección posterior a un fallo, cuerpos de texto separados y mensajes con solo archivos. React compilado. Comprobación en Chromium con FastAPI, cuenta temporal y extracto anonimizado del incidente a 375 y 1330 px. Inicio y diálogo también a 320 px. Sin inferencia simulada. Pendientes Gmail real y Gemma local. Repetir el mensaje original en el mismo hilo, comprobar los extractos y que Lina conserve la diferencia entre voluntad y capacidad de pago.
+
+## Integración 08
+
+55 pruebas de backend, 5 del actualizador y 3 de transmisión. Nuevas comprobaciones de fragmento literal, fecha modificada, procedencia, acciones y referencias sin soporte. Interfaz compilada y revisada con Chromium en 320, 375, 490 y 1200 px con una cuenta de prueba y estado de conexión ficticio. Pendiente ejecutar en Windows con Gemma y Gmail reales. Verificar que el texto citado coincide con el correo, y que una convocatoria pasada no se presenta como una actuación cumplida. No se ejecutaron consultas reales ni se midió latencia.

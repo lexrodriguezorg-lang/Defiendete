@@ -34,3 +34,7 @@ Se pide responder primero a la necesidad actual, evitar entusiasmo ante dificult
 ## Integración 07 · Interfaz y límites
 
 Un solo editor, historial lateral plegable en móvil, acceso al expediente, botón Gmail por envío y gestión de cuenta en un diálogo. Se distingue una lectura parcial de una consulta sin búsqueda. El aviso en turnos antiguos con solo encabezados no modifica el expediente. La existencia de extractos no garantiza la exactitud de las conclusiones. Mantener revisión humana.
+
+## Integración 08 · Gmail
+
+Conectar o reconectar abre los ajustes. Gmail conectado identifica una sesión vinculada. Gmail activo autoriza un solo envío. El consentimiento se consume incluso si el turno falla. El reinicio del servicio exige reconectar. Se conserva el cliente OAuth cifrado por ciudadano. El cotejo literal no demuestra la interpretación, la autenticidad ni la vigencia del documento.

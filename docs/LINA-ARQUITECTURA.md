@@ -26,3 +26,7 @@ Gemma decide si necesita investigar con las herramientas autorizadas. La decisi�
 ## Integración 07 · Gmail y selección de evidencia
 
 El modelo elige entre acciones con identificadores efímeros del turno. El servidor valida la acción y resuelve los IDs reales. Los encabezados y nombres de archivo sirven para elegir qué abrir. Se excluyen de las referencias de la respuesta. Si hubo búsqueda en Gmail pero no se seleccionó texto de un cuerpo o archivo, el servidor termina el turno con un aviso antes de generar la respuesta. El borrador queda en pantalla. El historial de versiones anteriores conserva las declaraciones dentro del presupuesto y omite las respuestas antiguas de investigación en el contexto.
+
+## Integración 08 · Validación de lectura
+
+El estado de conexión se consulta al iniciar, al recuperar el foco y cada 30 segundos con la pantalla visible e inactiva. El servidor vincula la autorización de cada envío al usuario y a la cuenta solicitada. Si solo hay encabezados, el modelo puede reconsiderar su selección dentro del límite existente. Con texto de Gmail se solicita a Lina una lista de citas y su alcance. Se compara cada cita con el cuerpo o archivo indicado tras normalizar espacios. El control de gestiones se aplica al análisis por separado. Se admite una segunda generación sobre los mismos datos, sin repetir la búsqueda. En chat normal se mantiene el flujo progresivo. En correo se muestran estados de avance y se entrega el texto después de la validación.

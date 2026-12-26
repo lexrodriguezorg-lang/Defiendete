@@ -161,3 +161,39 @@ class Evidence(unittest.TestCase):
         hits=box.execute("leer_correo","M1")
         self.assertEqual([h["tipo"] for h in hits],["lista de adjuntos Gmail"])
         self.assertIn("leer_adjunto",box.menu())
+
+
+class CitationChecks(unittest.TestCase):
+    def setUp(self):
+        self.text="La reunión queda programada para el martes."
+        self.hits=[dict(tipo="encabezado Gmail",text=self.text,gmail_id="a"),
+                   dict(tipo="correo Gmail",text=self.text,gmail_id="a")]
+        self.row=dict(fuente=2,cita=self.text,alcance="Fecha anunciada.")
+
+    def render(self,**changes):
+        from api.routes.chat import mail_answer
+        return mail_answer(json.dumps(dict(hallazgos=[dict(self.row,**changes)],cierre="")),self.hits)
+
+    def test_literal(self):
+        self.assertIn("» [2]",self.render())
+
+    def test_wrong_source(self):
+        from agents.assistant import Unsupported
+        for index in (1,0,3,True):
+            with self.assertRaises(Unsupported):
+                self.render(fuente=index)
+
+    def test_changed_text(self):
+        from agents.assistant import Unsupported
+        with self.assertRaises(Unsupported):
+            self.render(cita=self.text.replace("martes","jueves"))
+
+    def test_no_unverified_actions(self):
+        from agents.assistant import Unsupported
+        with self.assertRaises(Unsupported):
+            self.render(alcance="He consultado el portal judicial.")
+
+    def test_no_claimed_source_in_analysis(self):
+        from agents.assistant import Unsupported
+        with self.assertRaises(Unsupported):
+            self.render(alcance="Acta [3]")

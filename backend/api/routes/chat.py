@@ -21,7 +21,7 @@ from config import get_settings
 from db.workspace import database, seal, unseal
 from llm import _validate_local
 from agents.investigacion import investigate
-from agents.correo import Mailbox, mail_problem
+from agents.correo import Mailbox, mail_problem, direct_mail, clean
 from api.routes.gmail import session
 
 router = APIRouter()
@@ -94,6 +94,7 @@ class Turn(BaseModel):
     revision: int = Field(ge=0)
     request: uuid.UUID
     gmail: bool = Field(default=False,strict=True)
+    gmail_account: str | None = Field(default=None,max_length=320)
     document: str = Field(default="",max_length=96000)
 
 
@@ -102,6 +103,8 @@ def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
     for item in turns:
         item.pop("research",None)
+        if any(h.get("gmail_id") for h in (item.get("hits") or [])) and not any(map(direct_mail,item["hits"])):
+            item["unverified_mail"]=True
         if misattributed(item.get("answer","")):
             item["excluded"] = True
     return {"turns":turns,"revision":revision}
@@ -138,6 +141,44 @@ class Incomplete(Exception):
     pass
 
 
+def mail_schema(refs):
+    return {"type":"object","additionalProperties":False,"required":["hallazgos","cierre"],
+            "properties":{"hallazgos":{"type":"array","minItems":1,"maxItems":4,
+                "items":{"type":"object","additionalProperties":False,
+                    "required":["fuente","cita","alcance"],
+                    "properties":{"fuente":{"type":"integer","enum":refs},
+                                  "cita":{"type":"string"},"alcance":{"type":"string"}}}},
+                "cierre":{"type":"string"}}}
+
+
+def mail_answer(raw,hits):
+    """La coincidencia literal prueba la cita, no la interpretación jurídica."""
+    try:
+        obj=json.loads(raw)
+        rows=obj["hallazgos"]
+        if not isinstance(rows,list) or not 1<=len(rows)<=4:
+            raise Unsupported
+        out=[]
+        for row in rows:
+            index=row["fuente"]
+            if type(index) is not int or not 1<=index<=len(hits):
+                raise Unsupported
+            h=hits[index-1]
+            quote=clean(row["cita"])
+            if not direct_mail(h) or not 15<=len(quote)<=240 or quote not in clean(h["text"]):
+                raise Unsupported
+            explanation=clean(row["alcance"])
+            if not explanation or re.search(r"\[\d+\]",explanation):
+                raise Unsupported
+            check(explanation,0)
+            out.append(f"«{quote}» [{index}]\n{explanation}")
+        end=clean(obj["cierre"])
+        check(end,0)
+        return "\n\n".join(out+[end]).strip()
+    except (TypeError,KeyError,ValueError,AttributeError) as exc:
+        raise Unsupported from exc
+
+
 async def generate(turn, owner, card, previous, base, mail=None):
     start=time.monotonic()
     stats={"result":"cancelled","source_count":0}
@@ -150,6 +191,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             persona=model.get("system") or ""
             if not persona.strip():
                 raise Incomplete
+            yield event(progress="Evaluando qué revisar en Gmail…" if mail else "Preparando respuesta…")
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
             issue=mail_problem(mail,hits)
             if issue:
@@ -168,51 +210,93 @@ async def generate(turn, owner, card, previous, base, mail=None):
             yield event(source=source,windowed=omitted,mail_status=mail_status)
             data={"model":"lina","stream":True,"messages":prompt,
                   "options":{"num_ctx":8192,"num_predict":2048}}
-            pending=answer=""
-            async with c.stream("POST","/api/chat",json=data) as response:
-                response.raise_for_status()
-                async for line in response.aiter_lines():
-                    if not line: continue
-                    frame=json.loads(line)
-                    msg=frame.get("message") or {}
-                    if frame.get("error") or msg.get("tool_calls") or frame.get("model") not in ("lina","lina:latest"):
-                        raise Incomplete
-                    pending+=msg.get("content","")
-                    if pending: stats.setdefault("first_token_ms",elapsed())
-                    done=frame.get("done") is True
-                    if done and frame.get("done_reason") not in (None,"stop"):
-                        raise Incomplete
-                    # Hasta tener una oración completa, una afirmación falsa podría salir partida.
-                    cut=max((m.end() for m in re.finditer(r"[.!?](?=\s)|\n",pending)),default=0)
-                    if done: cut=len(pending)
-                    if cut:
-                        part,pending=pending[:cut],pending[cut:]
-                        answer+=part
-                        check(answer,len(hits))
-                        stats.setdefault("first_visible_ms",elapsed())
-                        yield event(delta=part)
-                    if done:
-                        if not answer.strip():raise Incomplete
+            cited = [i for i,h in enumerate(hits,1) if direct_mail(h)]
+            evidence_only=False
+            if cited:
+                data.update(stream=False,format=mail_schema(cited))
+                prompt[0]["content"] += (
+                    "\nEntrega una lista breve de hallazgos. En cada uno elige la fuente Gmail numerada, "
+                    "copia en cita un fragmento literal continuo de su texto (15 a 240 caracteres) y explica "
+                    "su alcance en una frase sencilla. No narres búsquedas ni incluyas enlaces. "
+                    "No atribuyas intenciones. En cierre, indica solo qué falta comprobar o una pregunta decisiva."
+                )
+            for attempt in range(2):
+                try:
+                    if cited:
+                        yield event(progress="Comprobando citas…" if not attempt else "Revisando las referencias…")
+                        frame=(await c.post("/api/chat",json=data)).raise_for_status().json()
+                        if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done")
+                            or frame.get("message",{}).get("tool_calls") or frame.get("error")):
+                            raise Incomplete
                         stats.update(input_tokens=frame.get("prompt_eval_count"),output_tokens=frame.get("eval_count"),
                                      eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
+                        if frame.get("done_reason") not in ("stop",None):
+                            raise Unsupported
+                        answer=mail_answer(frame["message"]["content"],hits)
+                        stats["first_visible_ms"]=elapsed()
+                        yield event(delta=answer,progress="")
+                    else:
+                        pending=answer=""
+                        async with c.stream("POST","/api/chat",json=data) as response:
+                            response.raise_for_status()
+                            async for line in response.aiter_lines():
+                                if not line: continue
+                                frame=json.loads(line)
+                                msg=frame.get("message") or {}
+                                if frame.get("error") or msg.get("tool_calls") or frame.get("model") not in ("lina","lina:latest"):
+                                    raise Incomplete
+                                pending+=msg.get("content","")
+                                if pending: stats.setdefault("first_token_ms",elapsed())
+                                done=frame.get("done") is True
+                                if done and frame.get("done_reason") not in (None,"stop"):
+                                    raise Incomplete
+                                # Hasta tener una oración completa, una afirmación falsa podría salir partida.
+                                cut=max((m.end() for m in re.finditer(r"[.!?](?=\s)|\n",pending)),default=0)
+                                if done: cut=len(pending)
+                                if cut:
+                                    part,pending=pending[:cut],pending[cut:]
+                                    answer+=part
+                                    check(answer,len(hits))
+                                    stats.setdefault("first_visible_ms",elapsed())
+                                    yield event(delta=part)
+                                if done:
+                                    if not answer.strip():raise Incomplete
+                                    stats.update(input_tokens=frame.get("prompt_eval_count"),output_tokens=frame.get("eval_count"),
+                                                 eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
+                                    break
+                            else: raise Incomplete
+                    break
+                except Unsupported:
+                    stats["validation_failures"]=attempt+1
+                    if attempt:
+                        if not cited:
+                            raise
+                        evidence_only=True
+                        answer=""
+                        mail_status="Hay extractos de Gmail, pero no se pudo validar la interpretación. Consulta los textos originales."
+                        yield event(mail_status=mail_status,evidence_only=True,progress="")
                         break
-                else: raise Incomplete
+                    yield event(reset=True,progress="Revisando el respaldo de la respuesta…")
+                    prompt[0]["content"] += (
+                        "\nReformula brevemente. Describe únicamente lo respaldado, sin afirmar gestiones propias "
+                        "ni acceso a portales. Usa números de fuente válidos y citas literales sin elipsis."
+                    )
             try:
                 ps=(await c.get("/api/ps",timeout=1)).json()["models"]
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=7,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(protocol=8,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
-            stats["result"]="ok"
-            yield event(done=True,revision=turn.revision+1,hits=hits)
+            stats["result"]="evidence_only" if evidence_only else "ok"
+            yield event(done=True,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."
         if isinstance(exc,Unsupported):
-            detail="Salida retenida por una afirmación o referencia sin respaldo. Reformula la pregunta."
+            detail="Lina no pudo respaldar su respuesta tras dos intentos. Tu mensaje quedó en el editor."
         elif isinstance(exc,httpx.HTTPError):
             detail="No se pudo completar la conexión con Lina en Ollama. Revisa el arranque."
         elif isinstance(exc,Incomplete):
@@ -237,6 +321,8 @@ async def converse(turn:Turn,owner=Depends(citizen)):
         grant=session(owner)
         if not grant or os.getenv("LINA_VALIDATION")=="1":
             raise HTTPException(409,"Vuelve a conectar Gmail para esta consulta.")
+        if not turn.gmail_account or turn.gmail_account!=grant["account"]:
+            raise HTTPException(409,"La cuenta conectada cambió. Comprueba Gmail y vuelve a autorizar este envío.")
         mail=Mailbox(owner,grant)
     busy.add(key)
     return StreamingResponse(generate(turn,owner,card,old,base,mail),media_type="application/x-ndjson")

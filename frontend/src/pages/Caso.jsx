@@ -23,6 +23,7 @@ export default function Caso() {
   const [ready,setReady] = useState(false)
   const [mail,setMail]=useState(null)
   const [useMail,setUseMail]=useState(false)
+  const [sendingMail,setSendingMail]=useState(false)
   const [mailBusy,setMailBusy]=useState(false)
   const [mailError,setMailError]=useState(new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
   const fileInputRef = useRef(null)
@@ -72,6 +73,25 @@ export default function Caso() {
     return ()=>ctrl.abort()
   },[location.key,user.token])
   useEffect(()=>{ const box=scroll.current; if(box && follow.current) box.scrollTop=box.scrollHeight },[turns,pending])
+  useEffect(()=>{
+    if(!mail || busy || mailBusy)return
+    const ctrl=new AbortController()
+    async function refresh(){
+      if(document.hidden)return
+      try{
+        const state=await (await api('gmail/status',{signal:ctrl.signal})).json()
+        if(ctrl.signal.aborted)return
+        if(state.account!==mail.account){
+          setUseMail(false)
+          setMail(state)
+          if(mail.account)setError('La conexión de Gmail cambió. Comprueba la cuenta antes de enviar.')
+        }else if(state.configured!==mail.configured)setMail(state)
+      }catch{if(!ctrl.signal.aborted){setUseMail(false);setMail({configured:mail.configured,account:null})}}
+    }
+    const timer=setInterval(refresh,30000)
+    window.addEventListener('focus',refresh)
+    return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('focus',refresh)}
+  },[mail,busy,mailBusy,user.token])
   function choose(id){
     if(!busy && !mailBusy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
       navigate('/caso?actuacion='+encodeURIComponent(id))
@@ -106,7 +126,7 @@ export default function Caso() {
     const text=draft.trim()
     if(!text || busy || mailBusy || !ready || inFlight.current)return
     const signal=active.current.signal
-    follow.current=true;inFlight.current=true;setUseMail(false)
+    follow.current=true;inFlight.current=true;setSendingMail(useMail);setUseMail(false)
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
@@ -118,9 +138,9 @@ export default function Caso() {
         id=item.id;created=true;setThread(id);setWorkspace(updated)
       }
       let current={text,document:doc?.text||'',answer:'',request}
-      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:useMail,revision:turns.length}),signal})
+      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:useMail,gmail_account:useMail?mail.account:null,revision:turns.length}),signal})
       await stream(res,e=>{
-        current={...current,...e,answer:current.answer+(e.delta||'')}
+        current={...current,...e,answer:(e.reset?'':current.answer)+(e.delta||'')}
         if(!signal.aborted)setPending(current)
       })
       if(!signal.aborted){
@@ -141,13 +161,15 @@ export default function Caso() {
       }catch{setReady(false)}
     }finally{
       inFlight.current=false
-      if(!signal.aborted){setBusy(false);setPending(null)}
+      if(!signal.aborted){setSendingMail(false);setBusy(false);setPending(null)}
     }
   }
   const inputProps={value:draft,onChange:e=>setDraft(e.target.value),maxLength:4500,disabled:busy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
   const locked=busy||!ready||mailBusy
   const gmail=mail?.account
+  const mailActive=sendingMail||useMail
+  const mailLabel=sendingMail?'Gmail en uso':useMail?'Gmail activo':gmail?'Gmail conectado':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
   return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
     {drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
     <aside className={drawer?'ln-open':''}>
@@ -162,7 +184,7 @@ export default function Caso() {
           <MessageSquare/><span>{p.title}</span></button>)}
       </nav>
       <footer>
-        <button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><Mail/>Gmail
+        <button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><GmailMark connected={!!gmail}/>Gmail
           <small>{gmail?'Conectado':'Conectar'}</small></button>
         <button onClick={logout}><LogOut/>Cerrar sesión</button>
       </footer>
@@ -188,10 +210,10 @@ export default function Caso() {
               <div><strong>Lina</strong>
                 {t.excluded && <p className="ln-alert">Esta respuesta se excluyó del contexto por una atribución dudosa.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
-                {t.answer?<Reply text={t.answer}/>:<p className="ln-muted">Preparando la respuesta…</p>}
-                {t.hits?.some(h=>h.gmail_id) && !t.hits.some(h=>['correo Gmail','archivo Gmail'].includes(h.tipo)) &&
-                  <p className="ln-alert">Solo hay encabezados de Gmail como respaldo. El contenido de los mensajes no quedó verificado.</p>}
-                {t.hits?.length ? <details className="ln-sources"><summary><BookOpen/>Fuentes · {t.hits.length}<ChevronDown/></summary>
+                {t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
+                  <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
+                  <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
+                {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>Fuentes · {t.hits.length}<ChevronDown/></summary>
                   <small>{t.source}</small>
                   {t.hits.map((x,k)=><section key={k}><strong>[{k+1}] {x.tipo} · {x.source}</strong>
                     <p>{x.text}</p>{x.partial && <small>Extracto parcial · </small>}
@@ -213,13 +235,14 @@ export default function Caso() {
           <div className="ln-tools">
             <button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
-            <button disabled={locked} aria-pressed={useMail} onClick={()=>gmail?setUseMail(!useMail):setSettings(true)}
-              title={gmail?'Permitir lectura de Gmail solo para este mensaje':'Configurar Gmail'}>
-              {useMail?<Check/>:<Mail/>}{useMail?'Gmail · este mensaje':'Gmail'}</button>
+            <button className="ln-gmail" data-connected={!!gmail} disabled={locked||!mail} aria-pressed={mailActive}
+              onClick={()=>gmail?setUseMail(!useMail):setSettings(true)}
+              title={gmail?(useMail?'Desactivar para este envío':'Activar solo para este mensaje'):'Configurar Gmail'}>
+              <GmailMark connected={!!gmail}/>{mailLabel}{mailActive && <Check/>}</button>
             <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={send}><ArrowUp/></button>
           </div>
         </div>
-        <small>Orientación preliminar de Lina · Verifica las fuentes</small>
+        <small role="status">{sendingMail?'Gmail autorizado para este envío':useMail?'Solo lectura para este mensaje · '+gmail:gmail?'Pulsa Gmail conectado para revisar correos en este mensaje.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
       </div>
     </main>
     <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
@@ -240,8 +263,17 @@ export default function Caso() {
   </div>
 }
 
+function GmailMark({connected}){
+  if(!connected)return <Mail/>
+  return <svg className="ln-mark" aria-hidden="true" viewBox="0 0 24 18" fill="none" strokeWidth="4.5" strokeLinejoin="round">
+    <path stroke="#4285f4" d="M2.5 17V4"/><path stroke="#159447" d="M21.5 17V4"/>
+    <path stroke="#db3830" d="M2.5 3L12 10L21.5 3"/><path stroke="#f6b704" d="M19 5L22 3"/>
+  </svg>
+}
+
 function Reply({text}){
   return text.split(/\n+/).map((line,i)=>{
+    if(line.startsWith('«'))return <blockquote key={i}>{line}</blockquote>
     const content=line.trim().replace(/^#{1,6}\s+/,'').replace(/^[-*]\s+/,'• ')
     return content?<p key={i}>{content.split(/(\*\*[^*]+\*\*)/g).map((s,j)=>j%2?<strong key={j}>{s.slice(2,-2)}</strong>:s)}</p>:null
   })
