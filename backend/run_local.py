@@ -17,7 +17,7 @@ import uvicorn
 from cryptography.fernet import Fernet
 
 ROOT=Path(__file__).resolve().parents[1]
-DATA=Path(os.environ.get("DEF_LINA_HOME",Path(os.getenv("LOCALAPPDATA",Path.home()))/"Defiendete"/"Lina02"))
+DATA=Path(os.environ.get("DEF_LINA_HOME",Path(os.getenv("LOCALAPPDATA",Path.home()))/"Defiendete"/"Portada03"))
 OLLAMA="http://127.0.0.1:11434"
 PORT=8010
 URL=f"http://127.0.0.1:{PORT}"
@@ -92,7 +92,7 @@ def open_tab():
             try:
                 with httpx.Client(timeout=1,trust_env=False) as c:
                     if c.get(URL+"/health").json().get("service")=="defiendete-lina-local":
-                        webbrowser.open(URL+"/caso")
+                        webbrowser.open(URL+"/")
                         return
             except Exception:pass
         time.sleep(.15)
@@ -105,8 +105,8 @@ def start():
         if not test and up(PORT):
             try:
                 status=c.get(URL+"/health").json()
-                if status.get("service")=="defiendete-lina-local" and status.get("version")=="03":
-                    webbrowser.open(URL+"/caso");return
+                if status.get("service")=="defiendete-lina-local" and status.get("version")=="03-portada":
+                    webbrowser.open(URL+"/");return
             except Exception:pass
             raise RuntimeError("8010 ocupado. Cierra solo el backend anterior de Defiéndete y vuelve a abrir INICIAR.")
         if not test and not (ROOT/"frontend/dist/index.html").is_file():
@@ -128,7 +128,7 @@ def start():
             informe=validacion_lina.run()
             record("Prueba ejecutada. Revisar el informe local de Lina 03.", source=informe)
         return
-    print("Abre",URL+"/caso","· para detener, pulsa Ctrl+C aquí.")
+    print("Abre",URL+"/","· para detener, pulsa Ctrl+C aquí.")
     threading.Thread(target=open_tab,daemon=True).start()
     uvicorn.run("main:app",host="127.0.0.1",port=PORT,access_log=False,proxy_headers=False,log_level="warning")
 

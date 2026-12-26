@@ -1,26 +1,17 @@
-DEFIÉNDETE · LINA 02 · Piloto local de Dirección
+DEFIÉNDETE · Piloto Portada 03
 
-1. Extrae todo en una carpeta nueva en D:\Descargas. Conserva tu clon anterior.
-2. Abre INICIAR.cmd con doble clic. Deja abierta la ventana mientras conversas.
-   Requiere Python 3.12 de 64 bits para Windows y el modelo lina instalado en Ollama.
-   El ZIP ya contiene la interfaz y las dependencias. No abras Vite ni otra terminal.
-3. En http://127.0.0.1:8010/caso elige Regístrate gratis y Ciudadano.
-   Crea una cuenta local de prueba con correo ficticio y contraseña nueva (mínimo 10 caracteres).
-   Al volver, usa Iniciar sesión. No hay correo de recuperación ni migración automática.
-4. Prueba con datos ficticios. Escribe por ejemplo
-   «Un fondo me reclama una deuda. No sé si hay una demanda. Mi clave es Cedro 84.
-   ¿Qué documento me pedirías primero y por qué?»
-   Recarga y pregunta «¿Cuál era mi clave?». Observa la fuente al pie del turno.
-   Usa Mi expediente para crear otra actuación si mencionan una posible denuncia.
-5. Si algo falla, comparte ESTADO-LINA.txt de esta carpeta, si se generó, y qué esperabas.
-   Si no existe, basta una captura del error sin rutas personales. Nunca envíes la base o las claves.
+Usa el bloque de PowerShell de README.md en Windows. La copia por Git incluye el actualizador.
+No se necesita abrir Vite. Deja abierta la ventana durante la prueba. La primera instalación requiere conexión.
+La rama de Producto contiene el motor de Ingeniería 2532ed8. Su propio lanzador abre la portada y mantiene
+las cuentas de prueba en un perfil distinto. Los cambios de Ingeniería se integran después de revisarlos.
 
-Para salir, cierra sesión en el navegador y pulsa Ctrl+C en la ventana de Defiéndete.
-Si 8010 está ocupado por la versión anterior, detén solo esa ventana con Ctrl+C y vuelve a iniciar.
-Si ya está abierta esta versión, el lanzador abre otra pestaña. No detiene servicios ajenos.
+1. En http://127.0.0.1:8010/ explora los tres ejemplos ficticios, sus soportes y lo que falta confirmar.
+2. Pasa un ejemplo al borrador. Puedes editarlo. Continúa y regístrate como ciudadano con datos de prueba.
+3. El texto debe llegar al chat sin que se envíe. Antes de conversar puedes sustituirlo por un saludo.
+4. Comprueba que Lina se presente sin atribuirse cargos ni consultas ajenas. Inicia una consulta nueva
+   con un caso de prueba. Comprueba la memoria al recargar después de recibir una respuesta.
+5. Cierra sesión. Para detener el servidor pulsa Ctrl+C en su ventana. No es necesario cerrar Ollama.
 
-Opcional · PROBAR-LINA.cmd prueba la presentación y dos turnos reales con una cuenta temporal. Verifica memoria
-y separación entre actuaciones. Espera a que finalice. El resultado queda en ESTADO-LINA.txt.
-El registro se reemplaza al volver a iniciar o conversar. El plan está en docs\LINA-02.md.
-Solo para pruebas anónimas. Los archivos del piloto y su clave se conservan juntos bajo
-%LOCALAPPDATA%\Defiendete\Lina02. Protege esa carpeta. No uses esta versión con casos reales.
+Solo datos ficticios. La prueba adicional PROBAR-LINA.cmd solicita inferencia real al modelo
+y guarda un informe privado en LINA-03-*.jsonl. No compartas este archivo, las bases ni las claves.
+Consulta qa02/README.md para revisar el resultado localmente.

@@ -1,25 +1,25 @@
-# Lina local 02 · Actualizar y abrir desde PowerShell
+# Lina · Portada ciudadana 03 · Actualizar y abrir desde PowerShell
 
 Para Windows con Git, Python 3.12 x64, Node.js con npm y el modelo local `lina` ya instalado en Ollama. En la primera ejecución se requiere Internet para GitHub, PyPI y npm. El código de la rama de integración se ejecuta en tu equipo. Usa solo datos ficticios durante el piloto.
 
 ```powershell
 & {
-    $d = 'D:\Descargas\Lina-Git'
+    $d = 'D:\Descargas\Defiendete-Portada03'
     $u = 'https://github.com/lexrodriguezorg-lang/Defiendete.git'
     if (!(Test-Path $d)) {
-        git clone --depth 1 --single-branch -b integracion/lina-local-02 $u $d
+        git clone --depth 1 --single-branch -b producto/portada-ciudadana-03 $u $d
         if ($LASTEXITCODE) { throw 'No se pudo descargar Lina.' }
     }
-    if ((git -C $d remote get-url origin) -ne $u) { throw 'Revisa la carpeta de Lina.' }
+    if ((git -C $d remote get-url origin) -cne $u -or (git -C $d branch --show-current) -cne 'producto/portada-ciudadana-03') { throw 'Revisa la carpeta de Lina.' }
     & "$d\INICIAR.cmd"
 }
 ```
 
-En adelante basta con ejecutar `& 'D:\Descargas\Lina-Git\INICIAR.cmd'`. El lanzador verifica el origen y la rama, obtiene los cambios y avanza únicamente si conserva el historial local. Si existen cambios sin guardar en Git, se detiene. Si falla la conexión al repositorio, intenta arrancar con la copia local. Reinstala dependencias al cambiar sus archivos de versión y recompila la interfaz al cambiar su código. No modifica el clon anterior ni descarga modelos.
+En adelante basta con ejecutar `& 'D:\Descargas\Defiendete-Portada03\INICIAR.cmd'`. El lanzador verifica el origen y la rama, obtiene los cambios y avanza únicamente si conserva el historial local. Si existen cambios sin guardar en Git, se detiene. Si falla la conexión al repositorio, intenta arrancar con la copia local. Reinstala dependencias al cambiar sus archivos de versión y recompila la interfaz al cambiar su código. No modifica el clon anterior ni descarga modelos.
 
-Si ya hay una instancia abierta en 8010, se abre otra pestaña sin reemplazarla. Para actualizar primero pulsa Ctrl+C en la ventana que la ejecuta. La ventana nueva debe permanecer abierta mientras usas Lina. Si el navegador no abre, visita [la consulta](http://127.0.0.1:8010/caso). Si aparece un error, comparte el mensaje sin datos privados.
+Si ya hay una instancia de esta edición abierta en 8010, se abre otra pestaña sin reemplazarla. Para actualizar primero pulsa Ctrl+C en la ventana que la ejecuta. La ventana nueva debe permanecer abierta mientras usas Lina. Si el navegador no abre, visita [la portada](http://127.0.0.1:8010/). Si aparece un error, comparte el mensaje sin datos privados.
 
-Lee el [plan de aceptación](docs/LINA-02.md). Las [instrucciones del ZIP](LEEME.txt) siguen disponibles para el paquete anterior. Los datos de Lina 02 permanecen en el perfil local de Windows. El resto de esta página describe servicios históricos inactivos en esta rama.
+Esta edición usa un perfil separado en `%LOCALAPPDATA%\Defiendete\Portada03` salvo que definas `DEF_LINA_HOME`. Detén otra edición de Defiéndete antes de usar 8010. Revisa la [prueba ciudadana](LEEME.txt), la [auditoría de Ingeniería](docs/ARQUITECTURA-03.md) y los [criterios de evaluación](qa02/README.md). El resto de esta página describe servicios históricos inactivos en esta rama.
 
 ---
 
