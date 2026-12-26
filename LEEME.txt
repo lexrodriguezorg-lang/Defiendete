@@ -19,7 +19,7 @@ Para salir, cierra sesión en el navegador y pulsa Ctrl+C en la ventana de Defi�
 Si 8010 está ocupado por la versión anterior, detén solo esa ventana con Ctrl+C y vuelve a iniciar.
 Si ya está abierta esta versión, el lanzador abre otra pestaña. No detiene servicios ajenos.
 
-Opcional · PROBAR-LINA.cmd ejecuta dos turnos reales con una cuenta temporal y verifica memoria
+Opcional · PROBAR-LINA.cmd prueba la presentación y dos turnos reales con una cuenta temporal. Verifica memoria
 y separación entre actuaciones. Espera a que finalice. El resultado queda en ESTADO-LINA.txt.
 El registro se reemplaza al volver a iniciar o conversar. El plan está en docs\LINA-02.md.
 Solo para pruebas anónimas. Los archivos del piloto y su clave se conservan juntos bajo

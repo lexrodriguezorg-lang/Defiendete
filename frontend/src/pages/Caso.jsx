@@ -157,9 +157,10 @@ export default function Caso() {
               {t.document && <details><summary>Extracto aportado</summary>{t.document}</details>}</div></div>
             <div className="chat-bubble chat-bubble--assistant">
               <div className="chat-avatar"><Scale size={12}/></div>
-              <div className="chat-text">{t.answer||'Generando…'}
+              <div className="chat-text">{t.excluded && <strong role="note">Respuesta anterior con una atribución dudosa. Se excluyó del contexto de Lina.<br/></strong>}
+                {t.answer||'Generando…'}
                 {t.hits?.length ? <details><summary>{t.source} · vigencia sin verificar</summary>
-                {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.source} · {x.text}</p>)}</details> : <small>{t.source}</small>}
+                {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.source} · {x.text}</p>)}</details> : t.source && <small>{t.source}</small>}
                 {t.windowed&&<small>El modelo recibió una selección del historial.</small>}
               </div>
             </div>

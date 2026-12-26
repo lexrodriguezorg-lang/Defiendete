@@ -5,6 +5,7 @@ from functools import lru_cache
 
 from config import get_settings
 from central_juridica import Central
+from rag.intent import normalize, query, relevant
 
 @lru_cache(maxsize=1)
 def locate():
@@ -54,8 +55,8 @@ def scroll():
     return data, offset is not None
 
 def rank(q,items):
-    words=set(re.findall(r"\w{5,}",q.lower()))-{"sobre","tengo","puedo","estoy","quiero","donde","cuando"}
-    ranked=sorted(((len(words.intersection(re.findall(r"\w+",(n+" "+t).lower()))),n,t)
+    words=set(re.findall(r"\w+",normalize(q)))-{"sobre","tengo","puedo","estoy","quiero","donde","cuando"}
+    ranked=sorted(((len(words.intersection(re.findall(r"\w+",normalize(n+" "+t[:780])))),n,t)
                    for n,t in items),reverse=True)
     return [(n,t) for score,n,t in ranked[:3] if score]
 
@@ -90,3 +91,16 @@ def search(q):
         return source+(" · sin coincidencias" if not results else " · "+str(len(results))+" fragmentos"),results
     except Exception as e:
         return "Biblioteca no disponible ("+type(e).__name__+")", []
+
+
+def retrieve(text, previous):
+    """Única entrada a la biblioteca desde el chat. No se usa el título ni la respuesta anterior."""
+    q = query(text, previous)
+    if not q:
+        return "", []
+    source, hits = search(q)
+    selected = [hit for hit in hits if relevant(q,hit)]
+    if hits:
+        source = source.rsplit(" · ",1)[0] + (
+            f" · {len(selected)} fragmentos" if selected else " · sin coincidencias suficientes")
+    return source, selected

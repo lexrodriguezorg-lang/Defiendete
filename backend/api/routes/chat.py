@@ -16,12 +16,12 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents.assistant import messages, check, Unsupported
+from agents.assistant import messages, check, Unsupported, misattributed
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
 from llm import _validate_local
-from rag.lina import search
+from rag.lina import retrieve
 
 router = APIRouter()
 busy = set()
@@ -98,6 +98,9 @@ class Turn(BaseModel):
 @router.get("/lina")
 def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
+    for item in turns:
+        if misattributed(item.get("answer","")):
+            item["excluded"] = True
     return {"turns":turns,"revision":revision}
 
 
@@ -142,8 +145,9 @@ async def generate(turn, owner, card, previous, base):
             if model.get("remote_host") or model.get("remote_model"):
                 raise Incomplete
             before=elapsed()
-            source,hits=await asyncio.to_thread(search,turn.text+" "+card["title"])
-            stats.update(source_count=len(hits),retrieval_ms=elapsed()-before,source=source)
+            context=[p for p in previous if not misattributed(p["answer"])]
+            source,hits=await asyncio.to_thread(retrieve,turn.text,context)
+            stats.update(source_count=len(hits),retrieval_ms=elapsed()-before,source=source or "Sin búsqueda jurídica")
             prompt=messages(model.get("system") or "",card,previous,turn.text,hits,turn.document)
             omitted=len(prompt)-2<2*turn.revision
             yield event(source=source,windowed=omitted)

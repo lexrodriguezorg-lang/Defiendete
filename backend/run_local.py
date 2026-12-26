@@ -124,7 +124,7 @@ def start():
         with tempfile.TemporaryDirectory() as temp:
             os.environ.update(DEF_DATA_DIR=temp,DEF_DATA_KEY=Fernet.generate_key().decode(),SECRET_KEY=secrets.token_hex(32))
             check_local.run()
-            record("Prueba superada. Dos turnos, memoria inmediata y separación de actuaciones.", **check_local.report)
+            record("Prueba superada. Presentación, dos turnos, memoria inmediata y separación de actuaciones.", **check_local.report)
         return
     print("Abre",URL+"/caso","· para detener, pulsa Ctrl+C aquí.")
     threading.Thread(target=open_tab,daemon=True).start()
