@@ -50,3 +50,15 @@ Después de un bloqueo sin permiso de correo, el ciudadano con cuenta vinculada 
 ## Integración 11 · Gmail automático
 
 Conectar desde una consulta habilita lectura autónoma para esa consulta durante la sesión. Se puede pausar con el botón Gmail automático. Una consulta distinta necesita habilitación independiente. El permiso de Google permite leer el buzón completo. La selección de mensajes pertinentes depende de Lina. La sesión en memoria dura como máximo aproximadamente una hora y termina al desconectar o reiniciar. Se conservan extractos cifrados ya guardados. Sin envío ni cambios en Gmail.
+
+## Integración 12 · Piloto privado
+
+En el equipo local iniciar sesión como ciudadano. Cambiar de persona cierra la sesión de esa pestaña y abre el registro. Usar una cuenta por participante y casos ficticios. Mantener cerradas otras pestañas del piloto al compartir equipo. No se habilitó acceso por Internet ni red local. El administrador del PC conserva control del almacenamiento.
+
+Para preparar una obra con autorización de uso, desde la raíz del clon en PowerShell, sustituir los ejemplos con los datos reales.
+
+```powershell
+& ".\.venv-lina\Scripts\python.exe" ".\backend\doctrina.py" "D:\Obras\obra.pdf" --titulo "Título" --autor "Autor" --edicion "Edición y año"
+```
+
+Solo PDF con texto, máximo 100 MiB y 1800 páginas por obra. Las páginas sin texto requieren OCR externo. Las consultas devuelven hasta cuatro fragmentos por relevancia léxica. La doctrina se contrasta con fuentes oficiales y no certifica la vigencia. Adjuntar en el chat privado no alimenta la biblioteca común.

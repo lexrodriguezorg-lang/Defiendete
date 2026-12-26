@@ -15,6 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
+from agents import orientacion
 from agents.assistant import check, Unsupported, misattributed
 from api.routes.auth import get_current_user
 from config import get_settings
@@ -93,6 +94,7 @@ class Turn(BaseModel):
     thread: str = Field(min_length=1,max_length=120)
     revision: int = Field(ge=0)
     request: uuid.UUID
+    route: bool = Field(default=False,strict=True)
     gmail: bool = Field(default=False,strict=True)
     gmail_account: str | None = Field(default=None,max_length=320)
     document: str = Field(default="",max_length=96000)
@@ -229,6 +231,11 @@ async def generate(turn, owner, card, previous, base, mail=None):
                   "options":{"num_ctx":8192,"num_predict":2048}}
             cited = [i for i,h in enumerate(hits,1) if direct_mail(h)]
             evidence_only=False
+            route=bool(turn.route or stats.get("orientation")) and not cited
+            service=None
+            if route:
+                data.update(stream=False,format=orientacion.schema())
+                prompt[0]["content"]+="\n"+orientacion.instruction()
             if cited:
                 data.update(stream=False,format=mail_schema(cited))
                 prompt[0]["content"] += (
@@ -239,8 +246,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 )
             for attempt in range(2):
                 try:
-                    if cited:
-                        yield event(progress="Comprobando citas…" if not attempt else "Revisando las referencias…")
+                    if cited or route:
+                        yield event(progress="Preparando tu ruta…" if route else "Comprobando citas…")
                         frame=(await c.post("/api/chat",json=data)).raise_for_status().json()
                         if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done")
                             or frame.get("message",{}).get("tool_calls") or frame.get("error")):
@@ -249,7 +256,10 @@ async def generate(turn, owner, card, previous, base, mail=None):
                                      eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
                         if frame.get("done_reason") not in ("stop",None):
                             raise Unsupported
-                        answer=mail_answer(frame["message"]["content"],hits)
+                        if route:
+                            answer,service=orientacion.parse(frame["message"]["content"],hits)
+                        else:
+                            answer=mail_answer(frame["message"]["content"],hits)
                         stats["first_visible_ms"]=elapsed()
                         yield event(delta=answer,progress="")
                     else:
@@ -304,12 +314,12 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=10,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(protocol=10,route=route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
             stats["result"]="evidence_only" if evidence_only else "ok"
-            yield event(done=True,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
+            yield event(done=True,route=route,service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."
@@ -339,6 +349,8 @@ async def converse(turn:Turn,owner=Depends(citizen)):
     card,old,n=read(*key,limit=60)
     if key in busy or turn.revision!=n or any(t["request"]==str(turn.request) for t in old):
         raise HTTPException(409,"Otro turno está en curso o ya se guardó. Recarga el historial.")
+    if turn.route and not n:
+        raise HTTPException(422,"Cuéntale primero a Lina qué necesitas resolver.")
     mail=None
     if turn.gmail:
         grant=session(owner)
@@ -351,3 +363,29 @@ async def converse(turn:Turn,owner=Depends(citizen)):
             raise HTTPException(409,"Gmail está pausado para esta consulta. Actualiza la conexión.")
     busy.add(key)
     return StreamingResponse(generate(turn,owner,card,old,base,mail),media_type="application/x-ndjson")
+
+
+class Evaluation(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    thread: str = Field(min_length=1,max_length=120)
+    request: uuid.UUID
+    useful: bool | None = Field(default=None,strict=True)
+    interested: bool | None = Field(default=None,strict=True)
+
+
+@router.put("/valoracion")
+def evaluate(body:Evaluation,owner=Depends(citizen)):
+    with database() as db:
+        db.execute("BEGIN IMMEDIATE")
+        scope(db,owner,body.thread)
+        key=(owner,body.thread,str(body.request))
+        row=db.execute("SELECT payload FROM lina_turns WHERE owner=? AND thread=? AND request=?",key).fetchone()
+        if not row:
+            raise HTTPException(404,"Consulta no disponible.")
+        item=unseal(row["payload"])
+        if not item.get("route") or (body.interested is not None and not item.get("service")):
+            raise HTTPException(422,"No hay una ruta o un servicio disponible.")
+        result=item.setdefault("evaluation",{})
+        result.update(body.model_dump(include={"useful","interested"},exclude_none=True))
+        db.execute("UPDATE lina_turns SET payload=? WHERE owner=? AND thread=? AND request=?",(seal(item),*key))
+        return result

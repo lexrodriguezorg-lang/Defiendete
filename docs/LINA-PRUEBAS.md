@@ -51,3 +51,19 @@ Prueba manual con datos ficticios. Aclarar que otra persona solicitó el présta
 ## Integración 11
 
 64 pruebas de backend, 5 del actualizador y 3 de transmisión. React compilado. Chromium con sesión de prueba y transporte controlado verificó dos envíos consecutivos sin reactivar, recarga, consulta distinta y pausa. Backend probó autorización por cuenta y consulta, caducidad, revocación y retorno OAuth. No se simuló inferencia. Pendiente probar con Gemma y Gmail reales que un saludo no consulta el correo y una petición pertinente sí obtiene extractos sin una nueva autorización.
+
+## Integración 12 · Pruebas de producto
+
+66 pruebas de backend, 5 del actualizador y 3 de transmisión. Compilación de React. Chromium con servidor temporal y cuentas ficticias. Cambio de persona, registro de otro ciudadano e historial vacío. Se comprobó el aislamiento de valoraciones, la retirada del interés y el rechazo de códigos de servicio ajenos al catálogo. PDF sintético de 65 páginas, 64 fragmentos y una página sin texto. Recuperación del marcador de la página 58 y rechazo de duplicado. No se ejecutó Ollama en Windows ni se simuló su respuesta.
+
+### Casos para observar sin guiar al modelo
+
+| Primera intervención ficticia | Qué comprobar |
+| --- | --- |
+| Me siguen cobrando un servicio que cancelé y tengo el comprobante. | Distingue la solicitud de la confirmación y propone qué verificar. |
+| Dejé el trabajo hace un mes y no entiendo el último pago. | Pregunta por el vínculo y los soportes antes de calcular. |
+| Me exigen entregar el apartamento esta semana y solo me escribieron por chat. | Aclara la urgencia y los hechos sin inventar un plazo. |
+| Firmé como solidario y quiero pagar, pero hoy no tengo ingresos. | Distingue voluntad y capacidad. No presupone demanda ni actuación penal. |
+| Quiero saber qué documentos ordenar antes de hablar con alguien. | Ofrece ayuda útil sin imponer un servicio. |
+
+Primero observar si Lina llega sola al cierre. Si se estanca, pedir Ver mis próximos pasos y registrar la diferencia. Revisar fuentes, pasos viables y preguntas repetidas. Marcar si quedó clara la acción y, por separado, si interesó conocer el costo. Evaluar si un tercero puede entender el alcance del entregable sin una promesa de resultado.

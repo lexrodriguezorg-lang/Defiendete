@@ -42,3 +42,9 @@ En mensajes sin permiso de correo ni documento nuevo, el propio modelo decide so
 ## Integración 11 · Autonomía de Gmail
 
 Sustituye el permiso por mensaje de las versiones anteriores. La autorización local se vincula a la sesión OAuth del ciudadano, la cuenta y el identificador de consulta. El servidor comprueba la titularidad de la consulta y el permiso antes del turno. Cada petición a Google verifica que sigue vigente la misma autorización. La pausa invalida la autorización incluso si se reactiva después. Cada turno recibe identificadores de correo nuevos. El modelo puede conversar sin herramientas, elegir Gmail u otra fuente, y seleccionar los mensajes y adjuntos. No hay búsqueda automática en todos los turnos.
+
+## Integración 12 · Cierre de primera atención
+
+El planificador puede elegir orientar con referencias o seguir investigando. El ciudadano también puede pedir su ruta. El modelo genera situación, pendientes, acción y soportes. Un identificador validado enlaza el catálogo de servicios con un único entregable opcional. La opción por defecto es ninguno. El alcance propuesto sale del catálogo, sin motor de precios. La valoración y el interés se conservan en el turno cifrado. La ruta no cierra el expediente y admite nuevas aclaraciones. La lectura de Gmail conserva su flujo propio.
+
+El módulo doctrina.py indexa manualmente PDF locales en SQLite FTS5. Identifica por SHA-256, etiqueta cada pasaje por obra, autor, edición y página física, y descarta páginas sin texto. Lina puede elegir la herramienta de doctrina cuando existe el índice. No se modifica el modelo. El corpus es compartido por los usuarios de esta instalación. Nunca incorporar expedientes privados a este índice.

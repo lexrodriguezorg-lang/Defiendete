@@ -138,8 +138,18 @@ export default function Caso() {
     catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
-  async function send(permit=false){
-    const text=draft.trim()
+  async function evaluate(turn,change){
+    if(busy||mailBusy)return
+    setBusy(true)
+    try{
+      const evaluation=await (await api('chat/valoracion',json('PUT',{thread,request:turn.request,...change}))).json()
+      setTurns(prev=>prev.map(t=>t.request===turn.request?{...t,evaluation}:t))
+    }catch(e){setError(e.message)}
+    finally{setBusy(false)}
+  }
+  async function send(permit=false,route=false){
+    if(route && (!turns.length||draft||doc))return
+    const text=route?'Con lo que ya te conté, ¿qué puedo hacer ahora y qué falta confirmar?':draft.trim()
     const authorized=useMail||permit
     if(authorized&&!mail?.account){setSettings(true);return}
     if(!text || busy || mailBusy || (!mail&&!mailError) || !ready || inFlight.current)return
@@ -156,7 +166,7 @@ export default function Caso() {
         id=item.id;created=true;setThread(id);setWorkspace(updated)
       }
       let current={text,document:doc?.text||'',answer:'',request}
-      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:authorized,gmail_account:authorized?mail.account:null,revision:turns.length}),signal})
+      const res=await api('chat/lina',{...json('POST',{thread:id,text,route,document:current.document,request,gmail:authorized,gmail_account:authorized?mail.account:null,revision:turns.length}),signal})
       await stream(res,e=>{
         current={...current,...e,answer:(e.reset?'':current.answer)+(e.delta||'')}
         if(!signal.aborted)setPending(current)
@@ -207,7 +217,8 @@ export default function Caso() {
       <footer>
         <button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><GmailMark connected={!!gmail}/>Gmail
           <small>{gmail?'Conectado':'Conectar'}</small></button>
-        <button onClick={logout}><LogOut/>Cerrar sesión</button>
+        <button disabled={busy||mailBusy} onClick={()=>{logout();navigate('/registro',{replace:true})}}><LogOut/>Cambiar de persona</button>
+        <button onClick={logout}>Cerrar sesión</button>
       </footer>
     </aside>
     <main>
@@ -234,6 +245,17 @@ export default function Caso() {
                 {t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
                   <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
                   <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
+                {t.route && <section className="ln-route">
+                  <strong>¿Te quedó claro el siguiente paso?</strong>
+                  <div>{[true,false].map(v=><button key={String(v)} disabled={locked} aria-pressed={t.evaluation?.useful===v} onClick={()=>evaluate(t,{useful:v})}>{v?'Sí':'Todavía no'}</button>)}</div>
+                  {t.evaluation?.useful===false && <small>Puedes seguir conversando aquí y aclarar lo que te falta.</small>}
+                  {t.service && <div className="ln-service">
+                    <small>Apoyo opcional de Defiéndete</small>
+                    <strong>{t.service.name}</strong><p>{t.service.deliverable}</p>
+                    <button disabled={locked} aria-pressed={!!t.evaluation?.interested} onClick={()=>evaluate(t,{interested:!t.evaluation?.interested})}>{t.evaluation?.interested?'Interés guardado · Quitar':'Me interesa conocer el costo'}</button>
+                    <small>Prueba local. Tu elección queda en esta consulta. No se envía una solicitud ni se genera un cobro.</small>
+                  </div>}
+                </section>}
                 {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>{[...new Set(t.hits.map(x=>x.tipo==='declaración'?'Historial de la consulta':x.tipo))].join(' · ')} ({t.hits.length})<ChevronDown/></summary>
                   <small>{t.source}</small>
                   {t.hits.map((x,k)=><section key={k}><strong>[{k+1}] {x.tipo} · {x.source}</strong>
@@ -257,6 +279,7 @@ export default function Caso() {
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
+        {turns.length>0 && !pending && !draft && !doc && !turns.at(-1).route && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>Ver mis próximos pasos <ArrowUp/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}

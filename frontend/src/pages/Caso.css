@@ -1337,3 +1337,12 @@
 .ln .ln-permission{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#f2f7f6;border-radius:16px;padding:12px 16px;font-size:14px;margin-bottom:8px}
 .ln .ln-permission span{flex-basis:100%}
 .ln .ln-permission button{margin:0}
+.ln .ln-next{margin:0 auto 6px;color:var(--ink);font-size:14px;font-weight:600}
+.ln .ln-next svg{transform:rotate(45deg)}
+.ln .ln-route{border-top:1px solid var(--rule);padding:15px 0;margin-top:22px;font-size:14px}
+.ln .ln-route button{display:inline-flex;border:1px solid #abcbc5;color:#115f57;margin:8px 8px 6px 0}
+.ln .ln-route button[aria-pressed=true]{background:#0a675d;color:white}
+.ln .ln-service{margin-top:15px;background:#eef6f3;padding:18px;border-radius:16px}
+.ln .ln-service strong,.ln .ln-service small{display:block}
+.ln .ln-service strong{font-size:18px;margin-top:4px}
+.ln .ln-service p{margin:0}

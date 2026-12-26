@@ -43,3 +43,7 @@ La captura de la 09 mostró que un saludo arrastró el caso anterior y una petic
 ## 26 de diciembre de 2026 · Integración 11
 
 Se retiró el consumo del permiso en cada mensaje y la obligación de empezar por una búsqueda cuando hay permiso. Se conserva la decisión aislada de alcance para conversación social. La conexión regresa a la consulta de origen. Sin cambios de modelo o Modelfile.
+
+## 26 de diciembre de 2026 · Piloto 12
+
+Se pospone el incidente de Gmail de la 11. Prioridad de producto en completar la primera atención y observar si existe interés por un apoyo adicional. Propuesta de piloto local por turnos. La valoración mide claridad percibida y el botón de costo mide interés declarado. No prueban exactitud, intención de pago ni ventas. Sin envío externo, derivación ni cobro. Quedan pendientes revisión jurídica de las salidas, selección de bibliografía, tarifas aprobadas y cualquier despliegue para usuarios externos.

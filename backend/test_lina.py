@@ -93,3 +93,28 @@ class Pilot(unittest.TestCase):
         self.assertTrue(12<len(items)<102)
         self.assertEqual(items[-3]['content'],'49')
         self.assertNotIn('0',[i['content'] for i in items])
+
+
+    def test_private_feedback(self):
+        from api.routes.chat import save
+        req=str(uuid.uuid4())
+        save('piloto2@example.org','b',0,req,{'text':'Piloto','route':True,'service':{'code':'S02'}})
+        data=dict(request=req,thread="b",useful=True,interested=True)
+        def put(i,d):
+            return self.c.put('/api/chat/valoracion',headers=self.headers[i],json=d)
+        self.assertEqual(put(0,data).status_code,404)
+        self.assertEqual(put(1,dict(data,thread='a')).status_code,404)
+        self.assertEqual(put(1,dict(data,price=3)).status_code,422)
+        self.assertEqual(put(1,data).json(),dict(useful=True,interested=True))
+        self.assertEqual(put(1,dict(data,interested=False)).json(),dict(useful=True,interested=False))
+        row=self.c.get('/api/chat/lina?thread=b',headers=self.headers[1]).json()['turns'][0]
+        self.assertFalse(row['evaluation']['interested'])
+
+    def test_closure_contract(self):
+        from agents.orientacion import parse,FIELDS
+        item={k:"dato de prueba" for k in FIELDS}
+        self.assertIsNone(parse(json.dumps(dict(item,servicio='ninguno')),[])[1])
+        self.assertEqual(parse(json.dumps(dict(item,servicio='S02')),[])[1]['name'],'Análisis documental')
+        for invalid in [dict(servicio='S99'),dict(servicio='S02',precio=1),dict(servicio='ninguno',paso='[3]')]:
+            with self.assertRaises(Unsupported):
+                parse(json.dumps({**item,**invalid}),[])
