@@ -102,8 +102,8 @@ class Continuidad06(unittest.TestCase):
         import json
         from types import SimpleNamespace
         from agents.investigacion import planning_request
-        rows = [{"text":str(i),"protocol":6} for i in range(11)]
-        rows.append({"text":"B"*700+" La fecha es tentativa.", "protocol":6})
+        rows = [{"text":str(i),"protocol":7} for i in range(11)]
+        rows.append({"text":"B"*700+" La fecha es tentativa.", "protocol":7})
         req = planning_request({},rows,SimpleNamespace(text="¿Qué sigue?"),[],[],[],False)
         data = json.loads(req["messages"][1]["content"])
         self.assertEqual(len(data["declaraciones"]),12)
@@ -111,7 +111,7 @@ class Continuidad06(unittest.TestCase):
         self.assertNotIn("buscar_correo",req["format"]["properties"]["tool"]["enum"])
 
     def test_current_context(self):
-        rows = [{"text":"Aporte", "protocol":6,"research":[], "answer":"C"*700+" cierre"}]
+        rows = [{"text":"Aporte", "protocol":7,"research":[], "answer":"C"*700+" cierre"}]
         result = messages("Original",{},rows,"Otra aclaración",[],"")
         self.assertEqual(result[-2]["role"],"assistant")
         self.assertTrue(result[-2]["content"].endswith(" cierre"))

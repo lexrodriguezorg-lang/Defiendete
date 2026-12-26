@@ -110,3 +110,54 @@ class Auth(unittest.TestCase):
             res.raise_for_status.return_value.json.return_value={"scope":gmail.SCOPE+" gmail.modify"}
             with self.assertRaises(ValueError):
                 gmail.exchange("test","test",{})
+
+
+class Evidence(unittest.TestCase):
+    def test_header_only_blocked(self):
+        from agents.correo import mail_problem
+        from agents.investigacion import select
+        box=Mailbox("a@example.org",{})
+        box.searched=True
+        pool=[dict(tipo=t,gmail_id="abc",text="texto") for t in
+              ("encabezado Gmail","lista de adjuntos Gmail","correo Gmail","archivo Gmail")]
+        self.assertFalse(select(pool,[1,2]))
+        self.assertTrue(mail_problem(box,pool[:2]))
+        self.assertTrue(mail_problem(box,[{"tipo":"biblioteca","text":"norma"}]))
+        for i in (3,4):
+            self.assertIsNone(mail_problem(box,select(pool,[i])))
+        self.assertIsNone(mail_problem(None,[]))
+
+    def test_choices_after_failure(self):
+        from agents.investigacion import planning_request
+        from types import SimpleNamespace
+        box=Mailbox("a@example.org",{})
+        box.searched=True
+        box.ids={"M1":("abc","t"),"M2":("def","t")}
+        box.opened.add("M1")
+        trace=[{"tool":"leer_correo","failed":True}]
+        allowed=available([],[],trace,False,box)
+        schema=planning_request({},[],SimpleNamespace(text="Consulta"),[],trace,[],False,box)["format"]
+        opts=schema["properties"]["tool"]["enum"]
+        self.assertIn("leer_correo:M2",opts)
+        self.assertNotIn("leer_correo:M1",opts)
+        for name in ("leer_correo:M1","leer_correo:M7","leer_correo","leer_adjunto:A1"):
+            with self.assertRaises(ValueError):
+                validated(json.dumps({"tool":name,"query":"M2"}),allowed,box)
+        self.assertEqual(validated('{"tool":"leer_correo:M2","query":"M1"}',allowed,box).query,"M2")
+
+    def test_detached_text(self):
+        box=Mailbox("a@example.org",{})
+        box.searched=True
+        box.ids={"M1":("abc","t")}
+        box.get=lambda path,**kw: ({"payload":{"mimeType":"text/plain","body":{"attachmentId":"xyz"}}}
+                                   if path=="/abc" else {"data":"Q0VEUk8="})
+        self.assertEqual(box.execute("leer_correo","M1")[0]["text"],"CEDRO")
+
+    def test_no_text(self):
+        box=Mailbox("a@example.org",{})
+        box.searched=True
+        box.ids={"M1":("abc","t")}
+        box.get=lambda *a,**kw:{"payload":{"filename":"nota.txt","body":{"data":"Q0VEUk8="}}}
+        hits=box.execute("leer_correo","M1")
+        self.assertEqual([h["tipo"] for h in hits],["lista de adjuntos Gmail"])
+        self.assertIn("leer_adjunto",box.menu())

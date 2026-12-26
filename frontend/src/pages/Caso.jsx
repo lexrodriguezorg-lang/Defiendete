@@ -2,7 +2,7 @@ import {readDraft, clearDraft} from './draft'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
-import { ArrowRight, Scale, Paperclip } from 'lucide-react'
+import { ArrowUp, Scale, Paperclip, Mail, FolderOpen, SquarePen, LogOut, Menu, X, BookOpen, ShieldCheck, Check, ChevronDown, MessageSquare } from 'lucide-react'
 import Logo from '../components/ui/Logo'
 import { stream } from './linaStream'
 import './Caso.css'
@@ -29,7 +29,15 @@ export default function Caso() {
   const scroll = useRef(null)
   const active = useRef(null)
   const inFlight = useRef(false)
-  const card = workspace?.processes.find(p=>p.id===thread)
+  const [drawer,setDrawer]=useState(false)
+  const [settings,setSettings]=useState(false)
+  const dialog=useRef(null)
+  const follow=useRef(true)
+  useEffect(()=>{
+    if(settings)dialog.current?.showModal()
+    else dialog.current?.close()
+  },[settings])
+  useEffect(()=>{if(mailError)setSettings(true)},[mailError])
   const entry = !turns.length && !pending
   async function api(path,opts={}) {
     const res=await fetch('/api/'+path,{...opts,headers:{Authorization:'Bearer '+user.token,...opts.headers}})
@@ -45,7 +53,7 @@ export default function Caso() {
   useEffect(()=>{
     const ctrl=new AbortController()
     active.current=ctrl
-    setMail(null);setUseMail(false)
+    follow.current=true;setDrawer(false);setMail(null);setUseMail(false)
     api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
@@ -63,9 +71,9 @@ export default function Caso() {
     })()
     return ()=>ctrl.abort()
   },[location.key,user.token])
-  useEffect(()=>{ const box=scroll.current; if(box) box.scrollTop=box.scrollHeight },[turns,pending])
+  useEffect(()=>{ const box=scroll.current; if(box && follow.current) box.scrollTop=box.scrollHeight },[turns,pending])
   function choose(id){
-    if(!busy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
+    if(!busy && !mailBusy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
       navigate('/caso?actuacion='+encodeURIComponent(id))
   }
   async function mailAction(action,file) {
@@ -96,9 +104,9 @@ export default function Caso() {
   }
   async function send(){
     const text=draft.trim()
-    if(!text || busy || !ready || inFlight.current)return
+    if(!text || busy || mailBusy || !ready || inFlight.current)return
     const signal=active.current.signal
-    inFlight.current=true;setUseMail(false)
+    follow.current=true;inFlight.current=true;setUseMail(false)
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
@@ -122,6 +130,10 @@ export default function Caso() {
     }catch(e){
       if(signal.aborted)return
       setDraft(text);setError(e.message)
+      if(useMail)try{
+        const state=await (await api('gmail/status',{signal})).json()
+        if(!signal.aborted)setMail(state)
+      }catch{}
       if(id)try{
         const saved=await read(id,signal)
         setTurns(saved.turns)
@@ -134,89 +146,103 @@ export default function Caso() {
   }
   const inputProps={value:draft,onChange:e=>setDraft(e.target.value),maxLength:4500,disabled:busy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
-  const attachment=<>
-    <button type="button" className="entry-chip" disabled={busy||!ready} onClick={()=>fileInputRef.current?.click()}>
-      <Paperclip size={14}/> Adjuntar PDF o TXT
-    </button>
-    <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
-    {doc && <details><summary>Texto a enviar {doc.partial?'· solo los primeros 96000 caracteres':''}</summary>
-      <p className="chat-text">{doc.text}</p><button className="entry-chip" disabled={busy} onClick={()=>setDoc(null)}>Quitar</button></details>}
-  </>
-  return <div className="caso-page">
-    <header className="caso-header">
-      <div className="container caso-header__inner">
-        <Link to="/"><Logo size={32} showText /></Link>
-        <Link to="/dashboard/usuario">Mi expediente</Link>
-        <button className="entry-chip" onClick={logout}>Salir</button>
-      </div>
-    </header>
-    <main className="caso-main">
-      <div className="container-narrow lina-controls">
-        <select aria-label="Conversación" value={thread} disabled={busy} onChange={e=>choose(e.target.value)}>
-          <option value="">Nueva consulta</option>
-          {workspace?.processes.map(p=><option key={p.id} value={p.id}>{p.title}</option>)}
-        </select>
-        {thread && <button className="entry-chip" disabled={busy} onClick={()=>choose('')}>+ Nueva consulta</button>}
-      </div>
-      <div className="container-narrow" style={{marginBlock:'8px',fontSize:'0.86rem'}}>
-        {mail && <details open={!!mail.configured || !!mailError}>
-          <summary style={{cursor:'pointer'}}>Gmail · {mail.account||'Conectar en modo solo lectura'}</summary>
-          <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBlock:8}}>
-            {mail.account ? <>
-              <label><input type="checkbox" disabled={busy||mailBusy} checked={useMail} onChange={e=>setUseMail(e.target.checked)}/> Permitir a Lina revisar Gmail solo para este mensaje</label>
-              <button className="entry-chip" type="button" disabled={busy||mailBusy} onClick={()=>mailAction('session')}>Desconectar</button>
-            </> : <>
-              {mail.configured && <button type="button" className="entry-chip" disabled={busy||mailBusy} onClick={()=>mailAction('connect')}>Conectar con Google</button>}
-              <label className="entry-chip" style={{cursor:'pointer'}}>{mail.configured?'Cambiar cliente OAuth':'Seleccionar JSON de escritorio de Google'}
-                <input hidden type="file" accept=".json" disabled={busy||mailBusy} onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)mailAction('client',file)}}/>
-              </label>
-            </>}
-          </div>
-          <small>Google autoriza lectura del buzón. Lina solo busca cuando lo permites. Los extractos consultados se guardan cifrados con la conversación. Desconectar termina el acceso local y conserva el historial.</small>
-        </details>}
-        {mailError && <p role="alert">{mailError}</p>}
-      </div>
-      {error && <div className="container-narrow auth-error" role="alert">{error} <button onClick={()=>window.location.reload()}>Recargar</button></div>}
-      {entry ? <div className="caso-entry container-narrow animate-fade-up">
-        <div className="entry-header">
-          <h1 className="entry-title">{card?.title||'Defiéndete está contigo'}</h1>
-          <p className="entry-subtitle">{busy?'Preparando la consulta…':'Cuéntale a Lina qué necesitas resolver'}</p>
-        </div>
-        <div className="entry-textarea-wrap">
-          <textarea className="entry-textarea" placeholder="Describe tu situación con tus propias palabras…" rows={6} {...inputProps}/>
-        </div>
-        <div>{attachment}</div>
-        <button className="btn-cta btn-cta--full entry-btn" disabled={!ready||busy||!draft.trim()} onClick={send}>
-          Conversar con Lina <ArrowRight size={18}/></button>
-      </div> : <div className="caso-chat container-narrow animate-fade-up">
-        <div className="caso-chat__header"><div className="chat-header-content">
-          <span className="section-tag">Lina · Primera atención</span>
-          <h1>{card?.title||'Nueva consulta'}</h1>
-        </div></div>
-        <div className="chat-messages" ref={scroll}>
-          {[...turns,...(pending?[pending]:[])].map((t,i)=><div key={i} className="lina-turn">
-            <div className="chat-bubble chat-bubble--user"><div className="chat-text">{t.text}
-              {t.document && <details><summary>Extracto aportado</summary>{t.document}</details>}</div></div>
-            <div className="chat-bubble chat-bubble--assistant">
-              <div className="chat-avatar"><Scale size={12}/></div>
-              <div className="chat-text">{t.excluded && <strong role="note">Respuesta anterior con una atribución dudosa. Se excluyó del contexto de Lina.<br/></strong>}
-                {t.answer||'Generando…'}
-                {t.hits?.length ? <details><summary>{t.source} · ver fuentes</summary>
-                {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.tipo} · {x.source} · {x.text} {x.partial && <small>Extracto parcial</small>} {x.gmail_id && /^[A-Za-z0-9_-]+$/.test(x.gmail_id) && <a target="_blank" rel="noreferrer" href={'https://mail.google.com/mail/u/0/#all/'+x.gmail_id}>Abrir en Gmail</a>}</p>)}</details> : t.source && <small>{t.source}</small>}
+  const locked=busy||!ready||mailBusy
+  const gmail=mail?.account
+  return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
+    {drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
+    <aside className={drawer?'ln-open':''}>
+      <div className="ln-brand"><Link to="/"><Logo size={33}/></Link>
+        <button className="ln-mobile" aria-label="Cerrar menú" onClick={()=>setDrawer(false)}><X/></button></div>
+      <button className="ln-new" disabled={locked} onClick={()=>choose('')}><SquarePen/>Nueva consulta</button>
+      <Link to="/dashboard/usuario"><FolderOpen/>Mi expediente</Link>
+      <h2>Consultas recientes</h2>
+      <nav aria-label="Consultas recientes">
+        {workspace?.processes.slice().reverse().map(p=><button key={p.id} disabled={locked}
+          aria-current={thread===p.id?'page':undefined} title={p.title} onClick={()=>choose(p.id)}>
+          <MessageSquare/><span>{p.title}</span></button>)}
+      </nav>
+      <footer>
+        <button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><Mail/>Gmail
+          <small>{gmail?'Conectado':'Conectar'}</small></button>
+        <button onClick={logout}><LogOut/>Cerrar sesión</button>
+      </footer>
+    </aside>
+    <main>
+      <header>
+        <button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>
+        <b>Lina</b><span>Primera atención</span>
+        <button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
+          <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>
+        <button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>
+      </header>
+      <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
+        <div className="ln-column">
+          {entry && <div className="ln-welcome"><Scale/>
+            <h1>{busy?'Abriendo tu consulta…':'¿Qué te preocupa hoy?'}</h1>
+            <p>Cuéntame qué pasó, con tus propias palabras.</p>
+          </div>}
+          {[...turns,...(pending?[pending]:[])].map((t,i)=><article key={i}>
+            <div className="ln-own">{t.text}
+              {t.document && <details><summary>Documento aportado</summary>{t.document}</details>}</div>
+            <div className="ln-answer"><span className="ln-symbol"><Scale/></span>
+              <div><strong>Lina</strong>
+                {t.excluded && <p className="ln-alert">Esta respuesta se excluyó del contexto por una atribución dudosa.</p>}
+                {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
+                {t.answer?<Reply text={t.answer}/>:<p className="ln-muted">Preparando la respuesta…</p>}
+                {t.hits?.some(h=>h.gmail_id) && !t.hits.some(h=>['correo Gmail','archivo Gmail'].includes(h.tipo)) &&
+                  <p className="ln-alert">Solo hay encabezados de Gmail como respaldo. El contenido de los mensajes no quedó verificado.</p>}
+                {t.hits?.length ? <details className="ln-sources"><summary><BookOpen/>Fuentes · {t.hits.length}<ChevronDown/></summary>
+                  <small>{t.source}</small>
+                  {t.hits.map((x,k)=><section key={k}><strong>[{k+1}] {x.tipo} · {x.source}</strong>
+                    <p>{x.text}</p>{x.partial && <small>Extracto parcial · </small>}
+                    {x.gmail_id && /^[A-Za-z0-9_-]+$/.test(x.gmail_id) && <a target="_blank" rel="noreferrer"
+                      href={'https://mail.google.com/mail/u/'+(gmail?'?authuser='+encodeURIComponent(gmail):'0/')+'#all/'+x.gmail_id}>Abrir en Gmail</a>}</section>)}
+                </details>:!t.mail_status && t.source && <small>{t.source}</small>}
               </div>
             </div>
-          </div>)}
+          </article>)}
         </div>
-        <div className="chat-input-wrap">
-          <textarea className="chat-input" rows={2} placeholder="Escribe aquí… (Mayús + Enter para otra línea)" {...inputProps}/>
-          <button className="chat-send-btn" disabled={!ready||busy||!draft.trim()} aria-label="Enviar mensaje" onClick={send}><ArrowRight size={16}/></button>
+      </div>
+      <div className="ln-column ln-bottom">
+        {error && <div role="alert" className="ln-alert">{error}
+          <button onClick={()=>ready?setError(''):window.location.reload()}>{ready?'Cerrar':'Recargar'}</button></div>}
+        <div className="ln-compose">
+          {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
+            <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
+          <textarea rows={1} placeholder="Escribe a Lina…" aria-label="Mensaje para Lina" {...inputProps}/>
+          <div className="ln-tools">
+            <button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
+            <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
+            <button disabled={locked} aria-pressed={useMail} onClick={()=>gmail?setUseMail(!useMail):setSettings(true)}
+              title={gmail?'Permitir lectura de Gmail solo para este mensaje':'Configurar Gmail'}>
+              {useMail?<Check/>:<Mail/>}{useMail?'Gmail · este mensaje':'Gmail'}</button>
+            <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={send}><ArrowUp/></button>
+          </div>
         </div>
-        <div>{attachment}</div>
-      </div>}
-      <div className="container-narrow caso-disclaimer">
-        Piloto local · Orientación preliminar. Gmail requiere autorización. Sin acceso directo a expedientes judiciales.
-        <p>Consulta manual en <a href="https://consultaprocesos.ramajudicial.gov.co/" target="_blank" rel="noreferrer">Rama Judicial</a> o <a href="https://consulta-web.fiscalia.gov.co/" target="_blank" rel="noreferrer">Fiscalía</a>.</p>
+        <small>Orientación preliminar de Lina · Verifica las fuentes</small>
       </div>
     </main>
+    <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
+      <button className="ln-close" aria-label="Cerrar" onClick={()=>setSettings(false)}><X/></button>
+      <h2 id="ln-settings">Gmail y privacidad</h2>
+      {mailError && <p role="alert" className="ln-alert">{mailError}</p>}
+      <p>{gmail||'Vincula una cuenta para consultar mensajes y adjuntos.'}</p>
+      <p>Google permite leer el buzón. Activa Gmail junto a tu mensaje para autorizar una sola consulta. Los extractos se guardan cifrados con la conversación y se conservan al desconectar.</p>
+      {gmail?<button disabled={busy||mailBusy} onClick={()=>mailAction('session')}>Desconectar Gmail</button>:<>
+        {mail?.configured && <button disabled={locked} onClick={()=>mailAction('connect')}>Conectar con Google</button>}
+        <label>{mail?.configured?'Cambiar cliente OAuth':'Seleccionar JSON de escritorio de Google'}
+          <input type="file" accept=".json" disabled={locked} onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)mailAction('client',f)}}/>
+        </label></>}
+      <h3>Consultas oficiales</h3>
+      <p>Lina no accede directamente a expedientes judiciales.</p>
+      <a href="https://consultaprocesos.ramajudicial.gov.co/" target="_blank" rel="noreferrer">Rama Judicial</a> · <a href="https://consulta-web.fiscalia.gov.co/" target="_blank" rel="noreferrer">Fiscalía</a>
+    </dialog>
   </div>
+}
+
+function Reply({text}){
+  return text.split(/\n+/).map((line,i)=>{
+    const content=line.trim().replace(/^#{1,6}\s+/,'').replace(/^[-*]\s+/,'• ')
+    return content?<p key={i}>{content.split(/(\*\*[^*]+\*\*)/g).map((s,j)=>j%2?<strong key={j}>{s.slice(2,-2)}</strong>:s)}</p>:null
+  })
 }

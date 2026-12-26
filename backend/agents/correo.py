@@ -105,6 +105,11 @@ class Mailbox:
             options["leer_adjunto"]="query: solo el código A del archivo pertinente. Opciones: "+"; ".join(files)
         return options
 
+    def targets(self):
+        # El modelo solo puede elegir referencias emitidas en este turno.
+        return {"leer_correo":[k for k in self.ids if k not in self.opened],
+                "leer_adjunto":[k for k in self.files if k not in self.used]}
+
     def get(self,path,**params):
         from api.routes.gmail import BASE, session
         if session(self.email) is not self.grant:
@@ -126,7 +131,7 @@ class Mailbox:
         q=query.strip()
         if tool=="buscar_correo":
             self.searched=True
-            if not re.search(r"\w{3}",q) or len(q)>180 or not q.isprintable():
+            if not re.search(r"\w{2}",q) or len(q)>180 or not q.isprintable():
                 raise ValueError
             listing=self.get("",q=q,maxResults=6,includeSpamTrash="false",fields="messages(id),nextPageToken")
             hits=[]
@@ -163,16 +168,25 @@ class Mailbox:
                         names.append(ref+" "+name[:80])
                     else:
                         names.append("Sin lectura: "+name[:60])
-                elif typ in ("text/plain","text/html") and "data" in body:
+                elif typ in ("text/plain","text/html"):
+                    if "data" not in body:
+                        aid=body.get("attachmentId","")
+                        if not ID.fullmatch(aid) or body.get("size",0)>1024*1024:
+                            continue
+                        body=self.get("/"+mid+"/attachments/"+aid)
                     value=decoded(body,1024*1024).decode("utf-8","replace")
                     if typ=="text/html":
                         parser=Text()
                         parser.feed(value)
                         value=" ".join(parser.parts)
                     texts.append((typ,value))
-            text=" ".join(t for typ,t in texts if typ=="text/plain") or " ".join(t for _,t in texts)
-            self.notice.append(f"{key} abierto · {len(names)} adjuntos")
-            return excerpts(key+" · "+label,("Archivos: "+", ".join(names)+"\n" if names else "")+text,mid,"correo Gmail")
+            text=clean(" ".join(t for typ,t in texts if typ=="text/plain")) or clean(" ".join(t for _,t in texts))
+            self.notice.append(f"{key} "+("con texto" if text else "sin texto legible")+f" · {len(names)} adjuntos")
+            hits=excerpts(key+" · "+label,text,mid,"correo Gmail")
+            if names:
+                hits.append({"tipo":"lista de adjuntos Gmail","source":key,"gmail_id":mid,
+                             "text":", ".join(names)[:1000]})
+            return hits
         if tool!="leer_adjunto" or key not in self.files or key in self.used:
             raise ValueError
         self.used.add(key)
@@ -185,3 +199,30 @@ class Mailbox:
         text=extract_attachment(decoded(body,MAX_FILE),name)
         self.notice.append(key+(" leído" if text.strip() else " sin texto legible"))
         return excerpts(parent+" · "+key+" · "+name,text,mid,"archivo Gmail")
+
+def direct_mail(hit):
+    return hit.get("tipo") in {"correo Gmail","archivo Gmail"} and bool(hit.get("text","").strip())
+
+
+def mail_problem(mail, hits):
+    """Evita generar un análisis de correo sin texto seleccionado por el modelo."""
+    if mail is None or not mail.searched or any(map(direct_mail,hits)):
+        return None
+    status = " · ".join(dict.fromkeys(mail.notice))
+    return (status + ". " if status else "") + (
+        "No hay texto de correos o adjuntos seleccionado para el análisis. "
+        "Se conservó tu mensaje. Puedes volver a autorizar Gmail y precisar el remitente o el asunto.")
+
+
+def failure_reason(error):
+    if isinstance(error,PermissionError):
+        return "Sesión de Gmail vencida. Vuelve a conectar"
+    if isinstance(error,httpx.HTTPStatusError):
+        return f"Google respondió con código {error.response.status_code}"
+    if isinstance(error,httpx.TimeoutException):
+        return "Gmail tardó demasiado en responder"
+    if isinstance(error,httpx.HTTPError):
+        return "Conexión con Gmail interrumpida"
+    if isinstance(error,ValueError):
+        return "Formato, tamaño o referencia no admitidos"
+    return "No se pudo procesar el contenido de Gmail"

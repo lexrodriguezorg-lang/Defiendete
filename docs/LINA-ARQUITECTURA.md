@@ -22,3 +22,7 @@ El mecanismo de seguridad impide métodos de escritura. No garantiza que el mode
 ## Lina 06 · Continuidad
 
 Gemma decide si necesita investigar con las herramientas autorizadas. La decisión recibe hasta doce declaraciones en orden, con hasta 480 caracteres para las tres últimas y 180 para las demás. Los recortes conservan ambos extremos y marcan la omisión. La última respuesta del protocolo 6 aporta contexto para entender contestaciones breves. El modelo recibe metadatos de ejecución y solo los pasajes elegidos. Se conservan los controles de seguridad existentes, sin nuevas listas de palabras ni cambios al Modelfile.
+
+## Integración 07 · Gmail y selección de evidencia
+
+El modelo elige entre acciones con identificadores efímeros del turno. El servidor valida la acción y resuelve los IDs reales. Los encabezados y nombres de archivo sirven para elegir qué abrir. Se excluyen de las referencias de la respuesta. Si hubo búsqueda en Gmail pero no se seleccionó texto de un cuerpo o archivo, el servidor termina el turno con un aviso antes de generar la respuesta. El borrador queda en pantalla. El historial de versiones anteriores conserva las declaraciones dentro del presupuesto y omite las respuestas antiguas de investigación en el contexto.

@@ -23,3 +23,7 @@ Guía de Google https://developers.google.com/workspace/gmail/api/quickstart/pyt
 ## 06 · 25 de diciembre de 2026
 
 Se conserva el historial guardado. Al cambiar de protocolo, las respuestas de investigación de 04 y 05 dejan de usarse como ejemplos y se recuperan declaraciones dentro del presupuesto disponible. Se retiró del chat el aviso repetido de selección del historial. El indicador interno se mantiene. Actualización por INICIAR.cmd en la misma rama. Pendiente vinculación OAuth local y validación por Dirección.
+
+## Integración 07 · Incidente del piloto
+
+La interfaz comunicó seis mensajes localizados, un fallo de lectura y solo encabezado como fuente. La respuesta atribuyó intenciones sin respaldo. El aviso anterior no identifica el fallo exacto. Se restringió la elección a referencias disponibles y se permite elegir otro mensaje tras un error. Se distinguieron errores de conexión, permisos, respuesta HTTP y formatos. No se cambió el Modelfile ni se añadieron reglas de intención por palabras.

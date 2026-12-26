@@ -1239,3 +1239,88 @@
 .caso-page .chat-input {min-width:0}
 .caso-page .chat-text small {color:var(--text-secondary)}
 .caso-page .auth-error button {color:inherit;text-decoration:underline}
+
+/* Conversación privada de Lina */
+.ln{height:100dvh;display:flex;background:#fcfcfb;color:#202e35;font:15px/1.55 'DM Sans',system-ui,sans-serif;--ink:#096d65;--rule:#e3e8e6;color-scheme:light}
+.ln :is(button,a,label,summary){cursor:pointer;color:inherit;text-decoration:none}
+.ln :is(button,aside a,summary){display:flex;align-items:center;gap:9px}
+.ln button{border:0;background:none;padding:8px 11px;font:inherit;border-radius:10px}
+.ln button:disabled{opacity:.55;cursor:default}
+.ln button:enabled:hover{background:#e6efec}
+.ln :focus-visible{outline:2px solid #19b6a4;outline-offset:2px}
+.ln svg.lucide{width:18px;height:18px;flex:none;stroke-width:1.8}
+.ln aside{display:flex;flex-direction:column;width:264px;flex:none;background:#142329;color:#dbe7e6;padding:22px 16px 12px;gap:6px;font-size:14px}
+.ln .ln-brand{display:flex;align-items:center;justify-content:space-between;margin-bottom:20px}
+.ln aside :is(a,button){padding:11px 13px;border-radius:10px;gap:12px}
+.ln aside :is(button:enabled:hover,a:hover,button[aria-current]){background:#273c42;color:white}
+.ln aside button.ln-new{background:#9de7d8;color:#103c37;font-weight:650}
+.ln aside button.ln-new:hover{background:#bdf3e8;color:#103c37}
+.ln aside h2{margin:23px 13px 6px;font-family:inherit;font-size:11px;letter-spacing:.11em;text-transform:uppercase;color:#9fb4b7}
+.ln nav{overflow-y:auto;flex:1}
+.ln aside button:not(.ln-mobile){width:100%;text-align:left}
+.ln nav button span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.ln nav svg{color:#8fb5b4}
+.ln footer{border-top:1px solid #32444b;padding:12px 0 0;background:none}
+.ln footer small{margin-left:auto;color:#a3d9cc}
+.ln main{display:flex;flex-direction:column;flex:1;min-width:0;position:relative}
+.ln main header{display:flex;align-items:center;gap:14px;height:68px;padding:0 3%;border-bottom:1px solid var(--rule);flex:none;font-size:14px;color:#637279}
+.ln header b{color:#182f35;font:600 25px Georgia,serif}
+.ln .ln-info{margin-left:auto;font-size:13px;color:var(--ink)}
+.ln .ln-mobile{display:none}
+.ln-scroll{overflow:auto;flex:1;overscroll-behavior:contain;scrollbar-gutter:stable both-edges}
+.ln-column{width:min(780px,92%);margin:auto}
+.ln-welcome{text-align:center;margin:clamp(28px,19vh,240px) auto 15px}
+.ln-welcome svg.lucide{display:block;margin:auto;width:54px;height:54px;padding:13px;border-radius:50%;background:#e0f3ee;color:var(--ink)}
+.ln-welcome h1{font:normal clamp(29px,4vw,44px)/1.2 'DM Serif Display',Georgia,serif;color:#182e32;letter-spacing:-.035em;margin:16px 0 9px}
+.ln-welcome p,.ln .ln-muted,.ln main small{color:#627478}
+.ln article{margin:32px 0 44px;line-height:1.7;font-size:16px;overflow-wrap:anywhere}
+.ln-own{background:#e4f2ef;color:#153a36;margin:0 0 27px auto;width:fit-content;max-width:84%;padding:12px 19px;border-radius:19px 19px 5px 19px;white-space:pre-wrap}
+.ln-answer{display:grid;grid-template-columns:34px minmax(0,1fr);gap:13px;padding-right:3%}
+.ln-symbol{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--ink);color:white}
+.ln-answer p{margin:.65em 0}
+.ln-answer strong{color:#172e31;font-weight:650}
+.ln-answer>div>strong{font-size:15px;line-height:34px}
+.ln details{font-size:14px;margin-top:8px;white-space:pre-wrap;overflow-wrap:anywhere}
+.ln summary{color:var(--ink);font-weight:600;list-style:none;padding:6px 0;width:fit-content}
+.ln details section{padding:12px 0;border-top:1px solid var(--rule)}
+.ln details a,.ln dialog a{color:var(--ink);text-decoration:underline}
+.ln-bottom{flex:none;padding:8px 0 max(12px,env(safe-area-inset-bottom))}
+.ln-bottom>small{display:block;text-align:center;font-size:12px;margin-top:10px}
+.ln-compose{border:1px solid #cbd8d6;border-radius:22px;background:white;padding:15px 16px 11px;box-shadow:0 4px 22px #1b47450b}
+.ln-compose:focus-within{border-color:#46a399}
+.ln-compose textarea{display:block;background:none;border:none;resize:none;color:#182e32;width:100%;padding:2px 6px;min-height:42px;max-height:21dvh;field-sizing:content;font:inherit;font-size:16px;outline:none}
+.ln-tools{display:flex;align-items:center;gap:4px;font-size:14px;color:#42565b}
+.ln-tools button[aria-pressed=true]{color:#075a50;background:#d6f5ec}
+.ln-tools .ln-send{margin-left:auto;padding:10px;border-radius:50%;background:var(--ink);color:white}
+.ln-tools .ln-send:hover:enabled{background:#074f4a}
+.ln .ln-alert{background:#fff1db;color:#784514;font-size:14px;border-radius:12px;padding:10px 14px;margin:5px 0;max-height:20dvh;overflow:auto}
+.ln-compose details p{max-height:14vh;overflow:auto}
+.ln dialog{position:fixed;margin:auto;inset:0;border:none;border-radius:21px;color:#1e3236;padding:30px;width:min(455px,94vw);overflow-wrap:anywhere}
+.ln dialog::backdrop,.ln-shade{background:#11262e77}
+.ln dialog h2,.ln dialog h3{color:#143d38;font-family:inherit;font-size:21px}
+.ln dialog h3{font-size:17px;margin-top:24px}
+.ln dialog p{margin:12px 0;color:#485a5d}
+.ln dialog button:not(.ln-close){background:#e0f3ee;color:var(--ink);margin:12px 0}
+.ln dialog input{display:block;max-width:100%;margin-top:6px}
+.ln .ln-close{float:right}
+@media(max-width:800px){
+ .ln aside{display:none}
+ .ln aside.ln-open{display:flex;position:fixed;inset:0 auto 0 0;z-index:11;width:min(300px,88vw)}
+ .ln button.ln-shade{position:fixed;inset:0;z-index:10;background:#14232970;border-radius:0}
+ .ln .ln-mobile{display:flex}
+ .ln header .ln-info span,.ln header .ln-info svg:last-child{display:none}
+ .ln main header{height:56px;gap:6px;font-size:12px;padding:0 6px}
+ .ln article{font-size:15px;margin:24px 0}
+ .ln .ln-answer{display:block;padding:0}
+ .ln-symbol{float:left;margin-right:9px}
+ .ln-own{max-width:93%}
+ .ln-tools button{font-size:13px;padding:7px 5px;gap:5px}
+ .ln-compose{padding:10px}
+ .ln-bottom>small{font-size:11px}
+ .ln-welcome{margin-top:13dvh}
+}
+
+.ln nav>small{display:block;padding:0 13px;color:#a1b8ba}
+.ln .ln-tools .ln-send{flex:none}
+.ln .ln-tools button{white-space:nowrap}
+@media(max-width:360px){.ln-tools button:first-child span{display:none}}

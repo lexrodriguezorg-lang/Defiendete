@@ -30,3 +30,7 @@ Una consulta de Gmail por turno autorizado, hasta seis encabezados y seis operac
 ## Lina 06 · Atención
 
 Se pide responder primero a la necesidad actual, evitar entusiasmo ante dificultades, preguntar por un solo dato decisivo cuando haga falta y proponer pasos viables sin ofrecer gestiones externas. Una corrección prevalece sobre la ficha. Las expectativas y declaraciones se distinguen de lo acreditado. Son instrucciones al modelo, sujetas a evaluación. Los recortes pueden omitir detalles intermedios.
+
+## Integración 07 · Interfaz y límites
+
+Un solo editor, historial lateral plegable en móvil, acceso al expediente, botón Gmail por envío y gestión de cuenta en un diálogo. Se distingue una lectura parcial de una consulta sin búsqueda. El aviso en turnos antiguos con solo encabezados no modifica el expediente. La existencia de extractos no garantiza la exactitud de las conclusiones. Mantener revisión humana.

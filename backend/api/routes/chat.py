@@ -21,7 +21,7 @@ from config import get_settings
 from db.workspace import database, seal, unseal
 from llm import _validate_local
 from agents.investigacion import investigate
-from agents.correo import Mailbox
+from agents.correo import Mailbox, mail_problem
 from api.routes.gmail import session
 
 router = APIRouter()
@@ -151,9 +151,21 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if not persona.strip():
                 raise Incomplete
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
+            issue=mail_problem(mail,hits)
+            if issue:
+                stats["result"]="gmail_without_evidence"
+                yield event(error=issue)
+                return
             stats.update(source_count=len(hits),source=source or "Sin herramientas")
             omitted=len(prompt)-2<2*turn.revision
-            yield event(source=source,windowed=omitted)
+            mail_status = None
+            if mail is not None:
+                count = len({h["gmail_id"] for h in hits if h.get("gmail_id")})
+                mail_status = ("Sin búsqueda en Gmail" if not mail.searched else
+                    "Lectura parcial de Gmail. Revisa las fuentes." if any(
+                        r.get("failed") and r["tool"] in {"leer_correo","leer_adjunto"} for r in trace
+                    ) else "Gmail · Extractos de "+str(count)+(" mensaje" if count==1 else " mensajes"))
+            yield event(source=source,windowed=omitted,mail_status=mail_status)
             data={"model":"lina","stream":True,"messages":prompt,
                   "options":{"num_ctx":8192,"num_predict":2048}}
             pending=answer=""
@@ -190,7 +202,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=6,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
+            value=dict(protocol=7,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)

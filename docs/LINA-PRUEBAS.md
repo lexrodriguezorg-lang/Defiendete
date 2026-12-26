@@ -31,3 +31,7 @@ Pruebas de contratos de Gmail con datos ficticios en test_gmail.py. Se cubren pe
 46 pruebas de backend, 5 del actualizador y 3 de transmisión aprobadas. Compilación React correcta. Se corrigió la reincorporación de un turno con identidad errónea detectada por dos pruebas. Sin inferencias simuladas. Sin validación local de Gemma, Gmail real ni rendimiento. El informe opcional usa LINA-06-*.jsonl.
 
 Prueba manual con datos ficticios. Aclarar que otra persona solicitó el préstamo, que quien conversa firmó como solidario y carece de recursos. Expresar la expectativa de una citación futura. Evaluar si Lina conserva los roles, pregunta solo por el dato decisivo, distingue la expectativa de una citación acreditada y evita prometer contactos. En otro turno aportar una convocatoria pasada. Comprobar que no infiere celebración, nueva fecha o conexión penal. Revisar cada fuente seleccionada.
+
+## Integración 07
+
+50 pruebas de backend, 5 del actualizador y 3 de transmisión. Casos nuevos de bloqueo por falta de contenido, elección posterior a un fallo, cuerpos de texto separados y mensajes con solo archivos. React compilado. Comprobación en Chromium con FastAPI, cuenta temporal y extracto anonimizado del incidente a 375 y 1330 px. Inicio y diálogo también a 320 px. Sin inferencia simulada. Pendientes Gmail real y Gemma local. Repetir el mensaje original en el mismo hilo, comprobar los extractos y que Lina conserve la diferencia entre voluntad y capacidad de pago.
