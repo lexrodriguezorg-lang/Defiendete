@@ -53,6 +53,7 @@ with tempfile.TemporaryDirectory(prefix='producto') as tmp, sync_playwright() as
             if w in (390,1440):
                 p.click('.df-actions button')
                 p.wait_for_url('**/login')
+                p.reload()
                 p.locator('a[href="/registro"]').click()
                 secret=uuid.uuid4().hex+"Ab1"
                 for k,v in zip(['nombre','reg-email','reg-password','confirm'],['Piloto Anónimo',uuid.uuid4().hex+'@example.org',secret,secret]):
@@ -60,6 +61,9 @@ with tempfile.TemporaryDirectory(prefix='producto') as tmp, sync_playwright() as
                 p.locator('form button[type=submit]').click()
                 expect(p.locator('.entry-textarea')).to_be_enabled()
                 assert p.input_value('.entry-textarea')==story
+                assert not any(m=='POST' and '/api/chat/' in url for m,url in sent)
+                p.reload()
+                expect(p.locator('.entry-textarea')).to_have_value(story)
                 assert not any(m=='POST' and '/api/chat/' in url for m,url in sent)
                 assert all(url.startswith('http://127.0.0.1:8010/') for m,url in sent),sent
                 p.click(".entry-btn")

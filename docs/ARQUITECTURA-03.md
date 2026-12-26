@@ -6,13 +6,13 @@
 
 | Equipo | Archivos y decisión propia | Condición de entrega |
 |---|---|---|
-| 03 Producto | `frontend/src/pages/Landing.jsx` y `Landing.css`. Acotar el CSS a la portada | Mantener `startDraft(text)`, navegar a `/caso` con `state.draftId` y preservar el borrador durante el acceso. Sin texto privado en URL, analítica o almacenamiento persistente |
+| 03 Producto | Portada y continuidad del borrador en `frontend/src/pages/` | Mantener `startDraft(text)`, navegar a `/caso` con `state.draftId` y preservar el borrador durante el acceso y las recargas de la misma pestaña. Sin texto privado en URL, analítica o almacenamiento permanente |
 | 01 Ingeniería | `backend/agents/investigacion.py`, `assistant.py`, `backend/rag/`, `api/routes/chat.py` y arranque | El modelo decide. El servidor valida herramientas, argumentos, referencias y titular. Medir tiempo hasta el primer texto visible |
 | 01 Expedientes | `backend/db/workspace.py`, `backend/api/routes/workspace.py`, autenticación y migraciones | Verificar dos cuentas con igual identificador de actuación, adjuntos y revisiones. Revisar cualquier cambio de persistencia por separado |
 | 02 Inteligencia jurídica | Evaluación independiente con datos ficticios | Contrastar la respuesta con evidencia seleccionada, correcciones y límites de cada fuente. Registrar cada fallo reproducible |
 | 05 Verificación y 00 Dirección | Pruebas de integración y decisión de aceptación | Revisar diferencias, evidencias y riesgos antes de promover una versión. Mantener `main` intacta |
 
-Cualquier modificación de `Caso.jsx`, `draft.js`, `linaStream.js` o de los contratos HTTP exige coordinación entre 01 y 03. El borrador inicial vive en memoria y desaparece al recargar antes de enviarlo.
+Cualquier modificación de `Caso.jsx`, `draft.js`, `linaStream.js` o de los contratos HTTP exige coordinación entre 01 y 03. El borrador inicial queda en `sessionStorage` por hasta ocho horas, se vincula al primer titular autenticado y se elimina al enviarlo, descartarlo, cerrar sesión o cerrar la pestaña. No se envía automáticamente.
 
 ## Contrato observado en 2532ed8
 
@@ -33,7 +33,7 @@ Cualquier modificación de `Caso.jsx`, `draft.js`, `linaStream.js` o de los cont
 
 Se cotejaron los 123 archivos de 2532ed8 con sus identificadores Git. En copia aislada Linux pasaron 29 pruebas del grupo de backend, 9 adicionales de proveedor, 5 del actualizador y 3 de flujo en Node. La compilación React con dependencias instaladas terminó correctamente. En Chromium y FastAPI se verificó la portada original de 03 → acceso → registro ficticio → chat con el borrador intacto. Sin inferencia simulada. La nueva portada debe repetir el mismo recorrido en móvil y escritorio.
 
-Para reproducir, ejecutar en `backend` los comandos `python -m unittest test_autonomia test_lina test_fidelidad test_central_juridica test_retrieval tests_workspace` y `python -m unittest discover -s tests`. En `scripts` ejecutar `python -m unittest test_lina_git`. En `frontend`, `node --test linaStream.test.mjs` y `npm run build`. Para Windows queda pendiente `INICIAR.cmd --test` desde el clon de Ingeniería 03 con el modelo local, seguido de revisión humana del informe. El ensayo automático no sustituye la evaluación de la orientación jurídica.
+Para reproducir, ejecutar en `backend` los comandos `python -m unittest test_autonomia test_lina test_fidelidad test_central_juridica test_retrieval tests_workspace` y `python -m unittest discover -s tests`. En `scripts` ejecutar `python -m unittest test_lina_git`. En `frontend`, `node --test draft.test.mjs linaStream.test.mjs` y `npm run build`. Para Windows queda pendiente `INICIAR.cmd --test` desde el clon de Ingeniería 03 con el modelo local, seguido de revisión humana del informe. El ensayo automático no sustituye la evaluación de la orientación jurídica.
 
 ## Integración en producto/portada-ciudadana-03
 

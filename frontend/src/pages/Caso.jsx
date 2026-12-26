@@ -1,4 +1,4 @@
-import {readDraft, clearDraft} from './draft'
+import {activeDraftId, readDraft, updateDraft, clearDraft} from './draft'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth } from '../context/AuthContext'
@@ -12,10 +12,12 @@ export default function Caso() {
   const location = useLocation()
   const navigate = useNavigate()
   const requested = new URLSearchParams(location.search).get('actuacion')
+  const owner = user.email || user.id
+  const draftId = location.state?.draftId || activeDraftId(owner)
   const [workspace, setWorkspace] = useState(null)
   const [thread,setThread] = useState('')
   const [turns,setTurns] = useState([])
-  const [draft,setDraft] = useState(readDraft(location.state?.draftId) || '')
+  const [draft,setDraft] = useState(readDraft(draftId, owner) || '')
   const [doc,setDoc] = useState(null)
   const [pending,setPending] = useState(null)
   const [error,setError] = useState('')
@@ -42,11 +44,11 @@ export default function Caso() {
     const ctrl=new AbortController()
     active.current=ctrl
     setReady(false); setBusy(true); setTurns([]); setError(''); setDoc(null); setPending(null)
-    setDraft(readDraft(location.state?.draftId) || '')
+    setDraft(readDraft(draftId, owner) || '')
     ;(async()=>{
       try {
         const w = await (await api('workspace',{signal:ctrl.signal})).json()
-        const id=requested??(readDraft(location.state?.draftId)?'':w.processes.at(-1)?.id||'')
+        const id=requested??(readDraft(draftId, owner)?'':w.processes.at(-1)?.id||'')
         const history=id?await read(id,ctrl.signal):{turns:[]}
         if(ctrl.signal.aborted)return
         setWorkspace(w);setThread(id);setTurns(history.turns);setReady(true)
@@ -55,10 +57,15 @@ export default function Caso() {
     })()
     return ()=>ctrl.abort()
   },[location.key,user.token])
+  useEffect(()=>{
+    if(draftId && ready) updateDraft(draftId, draft, owner)
+  },[draft, draftId, owner, ready])
   useEffect(()=>{ const box=scroll.current; if(box) box.scrollTop=box.scrollHeight },[turns,pending])
   function choose(id){
-    if(!busy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
+    if(!busy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?'))){
+      if(draft||doc) clearDraft(draftId, owner)
       navigate('/caso?actuacion='+encodeURIComponent(id))
+    }
   }
   async function attach(e) {
     const file=e.target.files[0];e.target.value=''
@@ -78,7 +85,6 @@ export default function Caso() {
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
-    setDraft('')
     try {
       if(!id){
         const item={id:crypto.randomUUID(),title:text.slice(0,64),verification:'Por verificar'}
@@ -92,7 +98,7 @@ export default function Caso() {
         if(!signal.aborted)setPending(current)
       })
       if(!signal.aborted){
-        clearDraft();setTurns([...turns,current]);setDoc(null)
+        clearDraft(draftId, owner);setDraft('');setTurns([...turns,current]);setDoc(null)
         if(created)navigate('/caso?actuacion='+encodeURIComponent(id),{replace:true})
       }
     }catch(e){
@@ -101,7 +107,7 @@ export default function Caso() {
       if(id)try{
         const saved=await read(id,signal)
         setTurns(saved.turns)
-        if(saved.turns.some(x=>x.request===request)){setDraft('');setDoc(null);setError('El turno ya quedó guardado.')}
+        if(saved.turns.some(x=>x.request===request)){clearDraft(draftId, owner);setDraft('');setDoc(null);setError('El turno ya quedó guardado.')}
       }catch{setReady(false)}
     }finally{
       inFlight.current=false

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { Scale, UserRound, AlertCircle, CheckCircle2 } from 'lucide-react'
 import { useAuth } from '../context/AuthContext'
+import { activeDraftId } from './draft'
 import Logo from '../components/ui/Logo'
 import './Auth.css'
 
@@ -39,7 +40,10 @@ const Registro = () => {
     setLoading(false)
 
     if (result.ok) {
-      navigate(result.role === 'abogado' ? '/dashboard/abogado' : '/caso', { replace: true, state: location.state })
+      const draftId = location.state?.draftId || activeDraftId()
+      navigate(result.role === 'abogado' ? '/dashboard/abogado' : '/caso', {
+        replace: true, state: draftId ? { draftId } : location.state
+      })
     } else {
       setError(result.error)
     }

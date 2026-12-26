@@ -4,7 +4,7 @@ import {
   ArrowRight, ArrowUpRight, Check, ChevronLeft, ChevronRight,
   CircleHelp, FileText, FolderOpen, LockKeyhole, MessageCircle
 } from 'lucide-react'
-import { startDraft } from './draft'
+import { activeDraftId, clearDraft, readDraft, startDraft } from './draft'
 import logoSrc from '../assets/logo.png'
 import './Landing.css'
 
@@ -92,7 +92,10 @@ function ExampleFile({ tryExample }) {
 }
 
 export default function Landing() {
-  const [draft, setDraft] = useState('')
+  const [draft, setDraft] = useState(() => {
+    const id = activeDraftId()
+    return id ? readDraft(id) : ''
+  })
   const textarea = useRef(null)
   const navigate = useNavigate()
   const tryExample = (story) => {
@@ -126,7 +129,12 @@ export default function Landing() {
               <textarea
                 ref={textarea} id="df-story" value={draft} maxLength={4500} rows="3"
                 placeholder="Puedes empezar por el mensaje que recibiste o por algo que te sucedió…"
-                aria-describedby="df-guidance" required onChange={e => setDraft(e.target.value)}
+                aria-describedby="df-guidance" required onChange={e => {
+                  const value = e.target.value
+                  setDraft(value)
+                  if (value) startDraft(value)
+                  else clearDraft(activeDraftId())
+                }}
                 onKeyDown={e => {
                   if (e.key === 'Enter' && !e.shiftKey && !e.nativeEvent.isComposing) {
                     e.preventDefault()

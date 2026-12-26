@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import { Scale, UserRound, AlertCircle } from "lucide-react";
 import { useAuth } from "../context/AuthContext";
+import { activeDraftId } from "./draft";
 import Logo from "../components/ui/Logo";
 import "./Auth.css";
 
@@ -29,9 +30,10 @@ const Login = () => {
     setLoading(false);
 
     if (result.ok) {
+      const draftId = location.state?.draftId || activeDraftId();
       navigate(
         result.role === "abogado" ? "/dashboard/abogado" : "/caso",
-        { replace: true, state: location.state },
+        { replace: true, state: draftId ? { draftId } : location.state },
       );
     } else {
       setError(result.error);
