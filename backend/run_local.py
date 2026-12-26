@@ -34,6 +34,9 @@ def keys():
         file.chmod(0o600)
     data,session=file.read_text().splitlines()
     Fernet(data)
+    configure(data,session)
+
+def configure(data,session):
     os.environ.update(DEF_DATA_DIR=str(DATA),DEF_DATA_KEY=data,SECRET_KEY=session,
         LINA_LOG=str(DATA/"metricas.log"),APP_ENV="local",DEBUG="false",LLM_PROVIDER="ollama",
         OLLAMA_MODEL="lina",OLLAMA_BASE_URL=OLLAMA,EMBEDDING_PROVIDER="local",
@@ -101,11 +104,28 @@ def start():
     os.environ["LINA_REPORT"]=str(ROOT/"ESTADO-LINA.txt")
     os.chdir(ROOT/"backend")
     test="--test" in sys.argv
+    if not test and os.getenv("LINA_PILOTO")=="1":
+        global DATA
+        import tempfile
+        from piloto import serve
+        with tempfile.TemporaryDirectory() as temp:
+            DATA=Path(temp)
+            configure(Fernet.generate_key().decode(),secrets.token_hex(40))
+            os.environ.update(LINA_LOG="",LINA_REPORT="",DEF_LINA_HOME=temp,
+                              LINA_DOCTRINA=str(DATA/"sin-doctrina"),QDRANT_COLLECTION="corpus_legal")
+            try:
+                with httpx.Client(timeout=8,trust_env=False) as c:
+                    local_model(c)
+                print("Preparando el acceso de invitados…")
+                serve(temp)
+            finally:
+                stop()
+        return
     with httpx.Client(timeout=8,trust_env=False) as c:
         if not test and up(PORT):
             try:
                 status=c.get(URL+"/health").json()
-                if status.get("service")=="defiendete-lina-local" and status.get("version")=="12":
+                if status.get("service")=="defiendete-lina-local" and status.get("version")=="13":
                     webbrowser.open(URL+"/caso");return
             except Exception:pass
             raise RuntimeError("8010 ocupado. Cierra solo el backend anterior de Defiéndete y vuelve a abrir INICIAR.")
@@ -126,7 +146,7 @@ def start():
         with tempfile.TemporaryDirectory() as temp:
             os.environ.update(LINA_VALIDATION="1",DEF_DATA_DIR=temp,DEF_DATA_KEY=Fernet.generate_key().decode(),SECRET_KEY=secrets.token_hex(32))
             informe=validacion_lina.run()
-            record("Prueba ejecutada. Revisar el informe local de Lina 12.", source=informe)
+            record("Prueba ejecutada. Revisar el informe local de Lina 13.", source=informe)
         return
     print("Abre",URL+"/caso","· para detener, pulsa Ctrl+C aquí.")
     threading.Thread(target=open_tab,daemon=True).start()

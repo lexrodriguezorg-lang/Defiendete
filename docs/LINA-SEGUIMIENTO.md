@@ -47,3 +47,13 @@ Se retiró el consumo del permiso en cada mensaje y la obligación de empezar po
 ## 26 de diciembre de 2026 · Piloto 12
 
 Se pospone el incidente de Gmail de la 11. Prioridad de producto en completar la primera atención y observar si existe interés por un apoyo adicional. Propuesta de piloto local por turnos. La valoración mide claridad percibida y el botón de costo mide interés declarado. No prueban exactitud, intención de pago ni ventas. Sin envío externo, derivación ni cobro. Quedan pendientes revisión jurídica de las salidas, selección de bibliografía, tarifas aprobadas y cualquier despliegue para usuarios externos.
+
+## 26 de diciembre de 2026 · 13
+
+Producción conserva el asistente anterior. El piloto se sirve desde Windows con otro enlace y el mismo proyecto React. No se modifica main, Gemma ni el Modelfile. Con el arranque personal cerrado, ejecutar en PowerShell
+
+```powershell
+cmd.exe /d /c "set LINA_PILOTO=1&&D:\Descargas\Lina-Recuperacion-03\INICIAR.cmd"
+```
+
+Compartir en privado la línea completa que aparece debajo de ENLACE PARA COMPARTIR, incluido #invitar. Cualquier persona que tenga la invitación puede ocupar un cupo. Mantener la consola abierta y el PC despierto. Ctrl+C termina la prueba. El enlace y las claves cambian al reiniciar. INICIAR.cmd sin esa variable conserva el modo personal.

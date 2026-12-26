@@ -62,3 +62,7 @@ Para preparar una obra con autorización de uso, desde la raíz del clon en Powe
 ```
 
 Solo PDF con texto, máximo 100 MiB y 1800 páginas por obra. Las páginas sin texto requieren OCR externo. Las consultas devuelven hasta cuatro fragmentos por relevancia léxica. La doctrina se contrasta con fuentes oficiales y no certifica la vigencia. Adjuntar en el chat privado no alimenta la biblioteca común.
+
+## 13 · Experiencia para invitados
+
+Portada propia de Lina con el lema de Defiéndete, orientación gratuita, privacidad y cierre. Reutiliza Caso, historial por pestaña, nuevas consultas, fuentes, próximos pasos, valoración e interés opcional. La consola cuenta consultas que llegaron a la ruta y valoraciones, sin imprimir el texto. Solo casos ficticios. Los mensajes pasan por Cloudflare y el equipo anfitrión puede verlos. No hay contratación, envío a terceros profesionales ni cobros. Los datos temporales se eliminan en el cierre normal. Un cierre forzado puede dejar archivos temporales.

@@ -1,7 +1,7 @@
 import {readDraft, clearDraft} from './draft'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
-import { useAuth } from '../context/AuthContext'
+import { useAuth, pilot } from '../context/AuthContext'
 import { ArrowUp, Scale, Paperclip, Mail, FolderOpen, SquarePen, LogOut, Menu, X, BookOpen, ShieldCheck, Check, ChevronDown, MessageSquare } from 'lucide-react'
 import Logo from '../components/ui/Logo'
 import { stream } from './linaStream'
@@ -27,7 +27,7 @@ export default function Caso() {
   const useMail=!!mail?.account && !!mail.threads?.includes(caseId)
   const [needsMail,setNeedsMail]=useState(false)
   const [mailBusy,setMailBusy]=useState(false)
-  const [mailError,setMailError]=useState(new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
+  const [mailError,setMailError]=useState(!pilot && new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
   const fileInputRef = useRef(null)
   const scroll = useRef(null)
   const active = useRef(null)
@@ -59,7 +59,8 @@ export default function Caso() {
     const newId=new URLSearchParams(location.search).get("nuevo")||""
     setFresh(/^[0-9a-f-]{36}$/.test(newId)?newId:crypto.randomUUID())
     setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null)
-    api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
+    if(pilot)setMail({})
+    else api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
     setReady(false); setBusy(true); setTurns([]); setError(''); setDoc(null); setPending(null)
@@ -78,7 +79,7 @@ export default function Caso() {
   },[location.key,user.token])
   useEffect(()=>{ const box=scroll.current; if(box && follow.current) box.scrollTop=box.scrollHeight },[turns,pending])
   useEffect(()=>{
-    if(!mail || busy || mailBusy)return
+    if(pilot || !mail || busy || mailBusy)return
     const ctrl=new AbortController()
     async function refresh(){
       if(document.hidden)return
@@ -204,10 +205,10 @@ export default function Caso() {
   return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
     {drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
     <aside className={drawer?'ln-open':''}>
-      <div className="ln-brand"><Link to="/"><Logo size={33}/></Link>
+      <div className="ln-brand">{pilot?<Logo size={33}/>:<Link to="/"><Logo size={33}/></Link>}
         <button className="ln-mobile" aria-label="Cerrar menú" onClick={()=>setDrawer(false)}><X/></button></div>
       <button className="ln-new" disabled={locked} onClick={()=>choose('')}><SquarePen/>Nueva consulta</button>
-      <Link to="/dashboard/usuario"><FolderOpen/>Mi expediente</Link>
+      {!pilot && <Link to="/dashboard/usuario"><FolderOpen/>Mi expediente</Link>}
       <h2>Consultas recientes</h2>
       <nav aria-label="Consultas recientes">
         {workspace?.processes.slice().reverse().map(p=><button key={p.id} disabled={locked}
@@ -215,9 +216,9 @@ export default function Caso() {
           <MessageSquare/><span>{p.title}</span></button>)}
       </nav>
       <footer>
-        <button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><GmailMark connected={!!gmail}/>Gmail
+        {!pilot && <><button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><GmailMark connected={!!gmail}/>Gmail
           <small>{gmail?'Conectado':'Conectar'}</small></button>
-        <button disabled={busy||mailBusy} onClick={()=>{logout();navigate('/registro',{replace:true})}}><LogOut/>Cambiar de persona</button>
+        <button disabled={busy||mailBusy} onClick={()=>{logout();navigate('/registro',{replace:true})}}><LogOut/>Cambiar de persona</button></>}
         <button onClick={logout}>Cerrar sesión</button>
       </footer>
     </aside>
@@ -225,8 +226,8 @@ export default function Caso() {
       <header>
         <button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>
         <b>Lina</b><span>Primera atención</span>
-        <button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
-          <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>
+        {pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
+          <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>}
         <button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>
       </header>
       <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
@@ -253,7 +254,7 @@ export default function Caso() {
                     <small>Apoyo opcional de Defiéndete</small>
                     <strong>{t.service.name}</strong><p>{t.service.deliverable}</p>
                     <button disabled={locked} aria-pressed={!!t.evaluation?.interested} onClick={()=>evaluate(t,{interested:!t.evaluation?.interested})}>{t.evaluation?.interested?'Interés guardado · Quitar':'Me interesa conocer el costo'}</button>
-                    <small>Prueba local. Tu elección queda en esta consulta. No se envía una solicitud ni se genera un cobro.</small>
+                    <small>Piloto. Tu elección queda en esta consulta. No se envía una solicitud ni se genera un cobro.</small>
                   </div>}
                 </section>}
                 {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>{[...new Set(t.hits.map(x=>x.tipo==='declaración'?'Historial de la consulta':x.tipo))].join(' · ')} ({t.hits.length})<ChevronDown/></summary>
@@ -285,19 +286,19 @@ export default function Caso() {
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
           <textarea rows={1} placeholder="Escribe a Lina…" aria-label="Mensaje para Lina" {...inputProps}/>
           <div className="ln-tools">
-            <button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
+            {!pilot && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
             <button className="ln-gmail" data-connected={!!gmail} disabled={locked||!mail} aria-pressed={useMail}
               onClick={()=>toggleAccess()}
               title={gmail?(useMail?'Pausar Gmail en esta consulta':'Permitir lectura automática en esta consulta'):'Configurar Gmail'}>
-              <GmailMark connected={!!gmail}/>{mailLabel}{useMail && <Check/>}</button>
+              <GmailMark connected={!!gmail}/>{mailLabel}{useMail && <Check/>}</button></>}
             <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={()=>send()}><ArrowUp/></button>
           </div>
         </div>
-        <small role="status">{useMail?'Lina puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
+        <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'Lina puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
       </div>
     </main>
-    <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
+    {!pilot && <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
       <button className="ln-close" aria-label="Cerrar" onClick={()=>setSettings(false)}><X/></button>
       <h2 id="ln-settings">Gmail y privacidad</h2>
       {mailError && <p role="alert" className="ln-alert">{mailError}</p>}
@@ -311,7 +312,7 @@ export default function Caso() {
       <h3>Consultas oficiales</h3>
       <p>Lina no accede directamente a expedientes judiciales.</p>
       <a href="https://consultaprocesos.ramajudicial.gov.co/" target="_blank" rel="noreferrer">Rama Judicial</a> · <a href="https://consulta-web.fiscalia.gov.co/" target="_blank" rel="noreferrer">Fiscalía</a>
-    </dialog>
+    </dialog>}
   </div>
 }
 

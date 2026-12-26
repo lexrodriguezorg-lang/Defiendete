@@ -67,3 +67,9 @@ Prueba manual con datos ficticios. Aclarar que otra persona solicitó el présta
 | Quiero saber qué documentos ordenar antes de hablar con alguien. | Ofrece ayuda útil sin imponer un servicio. |
 
 Primero observar si Lina llega sola al cierre. Si se estanca, pedir Ver mis próximos pasos y registrar la diferencia. Revisar fuentes, pasos viables y preguntas repetidas. Marcar si quedó clara la acción y, por separado, si interesó conocer el costo. Evaluar si un tercero puede entender el alcance del entregable sin una promesa de resultado.
+
+## 13 · Acceso por invitación
+
+Se probaron el canje, cupos, cierre y revocación, origen y host ajenos, rutas excluidas, tamaño, menú de herramientas y dos sesiones con el mismo identificador de consulta. En la primera pasada la revocación devolvió 403 por exigir JSON en DELETE. Se corrigió y se comprobó que el token revocado recibe 401. React compilado y probado con dos contextos de navegador a 375 y 1300 px en loopback, con recarga del chat y salida.
+
+Pendiente en el PC real comprobar descarga y apertura del túnel, dos redes externas, envío concurrente, interrupción, tiempo de espera y respuestas de Lina. Usar dos casos ficticios con datos diferentes, corregir un dato y pedir próximos pasos. Verificar que no se cruzan hechos y que el cierre distingue lo declarado de lo acreditado. Las pruebas de infraestructura no califican al modelo.

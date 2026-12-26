@@ -1,5 +1,12 @@
+import Invitacion from '../pages/Invitacion'
 import {clearDraft} from '../pages/draft'
 import { createContext, useContext, useState, useEffect } from "react";
+export const pilot = !!document.querySelector('meta[name="lina-piloto"]')
+const invitation = pilot && new URLSearchParams(location.hash.slice(1)).get('invitar')
+if (invitation) {
+  history.replaceState(null, '', '/caso')
+  sessionStorage.removeItem('df_session')
+}
 const AuthContext = createContext(null);
 export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
@@ -61,6 +68,15 @@ export const AuthProvider = ({ children }) => {
       };
     }
   };
+  const [joining,setJoining] = useState(false)
+  const [notice,setNotice] = useState('')
+  if (pilot && !user) return <Invitacion ready={!!invitation} loading={loading} joining={joining} notice={notice}
+    enter={async()=>{
+      setJoining(true)
+      const result=await authenticate('invitacion',{code:invitation})
+      if(!result.ok)setNotice(result.error)
+      setJoining(false)
+    }}/>
   return (
     <AuthContext.Provider
       value={{
@@ -71,7 +87,7 @@ export const AuthProvider = ({ children }) => {
         register: (data) => authenticate("register", data),
         logout: () => {
           if (user?.token && user.role==='ciudadano') {
-            fetch('/api/gmail/session',{method:'DELETE',keepalive:true,
+            fetch(pilot?'/api/auth/salir':'/api/gmail/session',{method:'DELETE',keepalive:true,
               headers:{Authorization:'Bearer '+user.token}}).catch(()=>{})
           }
           clearDraft()
