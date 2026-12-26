@@ -1,7 +1,7 @@
 @echo off
 setlocal
 cd /d "%~dp0"
-title DEFIENDETE - Lina local 10
+title DEFIENDETE - Lina local 11
 set PYTHONUTF8=1
 set PYTHONPATH=
 set PYTHONHOME=

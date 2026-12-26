@@ -98,10 +98,47 @@ class Auth(unittest.TestCase):
         with patch.object(gmail,"exchange",return_value={"token":"token-local","account":"mail@example.org","expires":time.monotonic()+60}):
             self.assertEqual(self.c.get(callback).headers["location"],"/caso?gmail=ok")
         self.assertEqual(self.c.get(callback).status_code,400)
-        self.assertEqual(self.c.get("/api/gmail/status",headers=h).json(),{"configured":True,"account":"mail@example.org"})
+        self.assertEqual(self.c.get("/api/gmail/status",headers=h).json(),{"configured":True,"account":"mail@example.org","threads":[]})
         self.assertEqual(self.c.get("/api/gmail/status",headers=self.headers[1]).json(),{"configured":False,"account":None})
         self.c.delete("/api/gmail/session",headers=h).raise_for_status()
         self.assertIsNone(gmail.session("mail0@example.org"))
+
+    def test_thread_permission(self):
+        from api.routes import gmail
+        account="pilot@example.org"
+        email="mail0@example.org"
+        grant={"account":account,"token":"local","expires":time.monotonic()+60}
+        with patch.dict(gmail.sessions,{email:grant}):
+            h=self.headers[0]
+            data={"thread":"case1","account":account,"enabled":True}
+            url="/api/gmail/access"
+            self.assertEqual(self.c.put(url,headers=self.headers[1],json=data).status_code,409)
+            self.assertEqual(self.c.put(url,headers=h,json=dict(data,account="other")).status_code,409)
+            self.assertEqual(self.c.put(url,headers=h,json=data).json()["threads"],["case1"])
+            first=Mailbox(email,grant,"case1")
+            second=Mailbox(email,grant,"case1")
+            self.assertIsNotNone(first.permission)
+            self.assertIs(first.permission,second.permission)
+            self.assertIsNone(Mailbox(email,grant,"case2").permission)
+            self.assertEqual(self.c.put(url,headers=h,json=dict(data,enabled=False)).json()["threads"],[])
+            self.c.put(url,headers=h,json=data).raise_for_status()
+            with self.assertRaises(PermissionError):
+                first.get("")
+            self.assertIsNot(first.permission,Mailbox(email,grant,"case1").permission)
+            grant["expires"]=0
+            self.assertIsNone(gmail.session(email))
+
+    def test_connect_returns_to_consented_thread(self):
+        from api.routes import gmail
+        h=self.headers[0]
+        with patch.object(gmail,"config",return_value={"client_id":"test"}):
+            req=self.c.post("/api/gmail/connect?thread=case1",headers=h).json()
+            state=parse_qs(urlsplit(req["url"]).query)["state"][0]
+            with patch.object(gmail,"exchange",return_value={"account":"example","expires":time.monotonic()+60}):
+                result=self.c.get("/api/gmail/callback?code=fake&state="+state)
+            self.assertEqual(result.headers["location"],"/caso?gmail=ok&actuacion=case1")
+            self.assertEqual(self.c.get("/api/gmail/status",headers=h).json()["threads"],["case1"])
+            self.c.delete("/api/gmail/session",headers=h)
 
     def test_reject_extra_permissions(self):
         from api.routes import gmail
@@ -214,7 +251,16 @@ class ConsentFlow(unittest.TestCase):
         self.assertEqual(set(request["format"]["properties"]["tool"]["enum"]),{"buscar_correo","aclarar_busqueda"})
         self.assertFalse(box.searched)
 
-    def test_authorization_only_for_current_turn(self):
+    def test_autonomous_menu(self):
+        box=Mailbox("a@example.org",{"threads":{"one":object()}},"one")
+        options=available([],[],[],False,box)
+        self.assertIn("responder",options)
+        self.assertIn("buscar_correo",options)
+        self.assertIn("buscar_norma",options)
+        self.assertNotIn("solicitar_gmail",options)
+        self.assertFalse(box.searched)
+
+    def test_message_ids_only_for_current_turn(self):
         box=Mailbox("a@example.org",{})
         box.searched=True
         box.ids={"M1":("abc","aviso")}

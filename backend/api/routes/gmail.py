@@ -10,6 +10,7 @@ from threading import Lock
 from urllib.parse import urlencode
 
 import httpx
+from pydantic import BaseModel, Field, StrictBool
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, UploadFile
 from fastapi.responses import RedirectResponse
 
@@ -52,7 +53,33 @@ def session(email):
 @router.get("/status")
 def status(email=Depends(owner)):
     item=session(email)
-    return {"configured":bool(config(email)), "account":item["account"] if item else None}
+    result={"configured":bool(config(email)), "account":item["account"] if item else None}
+    if item:
+        with lock:
+            result["threads"]=sorted(item.get("threads",{}))
+    return result
+
+
+class Access(BaseModel):
+    thread: str = Field(min_length=1,max_length=120)
+    account: str
+    enabled: StrictBool
+
+
+@router.put("/access")
+def access(data:Access,email=Depends(owner)):
+    grant=session(email)
+    with lock:
+        if not grant or sessions.get(email) is not grant or grant["account"]!=data.account:
+            raise HTTPException(409,"La sesión de Gmail cambió. Vuelve a conectar.")
+        threads=grant.setdefault("threads",{})
+        if data.enabled:
+            if len(threads)>=100 and data.thread not in threads:
+                raise HTTPException(409,"Demasiadas consultas habilitadas.")
+            threads.setdefault(data.thread,object())
+        else:
+            threads.pop(data.thread,None)
+    return status(email)
 
 
 @router.post("/client")
@@ -82,7 +109,9 @@ def disconnect(email=Depends(owner)):
 
 
 @router.post("/connect")
-def connect(response:Response,email=Depends(owner)):
+def connect(response:Response,email=Depends(owner),thread:str="",new_case:bool=False):
+    if len(thread)>120 or (new_case and not re.fullmatch(r"[0-9a-f-]{36}",thread)):
+        raise HTTPException(422,"Consulta inválida.")
     cfg=config(email)
     if not cfg:
         raise HTTPException(409,"Falta configurar el cliente de Google.")
@@ -92,7 +121,7 @@ def connect(response:Response,email=Depends(owner)):
         for key,item in list(pending.items()):
             if item[0]==email or item[3]<time.monotonic():
                 del pending[key]
-        pending[state]=(email,verifier,binding,time.monotonic()+600,cfg)
+        pending[state]=(email,verifier,binding,time.monotonic()+600,cfg,thread,new_case)
     response.set_cookie("lina_gmail",binding,max_age=600,httponly=True,samesite="lax",path="/api/gmail/callback")
     return {"url":"https://accounts.google.com/o/oauth2/v2/auth?"+urlencode({
         "client_id":cfg["client_id"],"redirect_uri":CALLBACK,"response_type":"code",
@@ -119,13 +148,14 @@ def callback(request:Request,state:str="",code:str=""):
     if not item or item[3]<time.monotonic() or not secrets.compare_digest(
             item[2].encode(),request.cookies.get("lina_gmail","").encode()):
         raise HTTPException(400,"Vuelve a conectar Gmail desde tu sesión de Lina.")
-    email,verifier,_,_,cfg=item
+    email,verifier,_,_,cfg,thread,new_case=item
     result="error"
     try:
         if code:
             grant=exchange(code,verifier,cfg)
             with lock:
                 if pending.pop(state,None) is item and item[3]>time.monotonic():
+                    grant["threads"]={thread:object()} if thread else {}
                     sessions[email]=grant
                     result="ok"
     except (httpx.HTTPError,ValueError,KeyError,TypeError):
@@ -133,6 +163,11 @@ def callback(request:Request,state:str="",code:str=""):
     finally:
         with lock:
             pending.pop(state,None)
-    response=RedirectResponse("/caso?gmail="+result,status_code=303)
+    params={"gmail":result}
+    if thread:
+        params["actuacion"]="" if new_case else thread
+        if new_case:
+            params["nuevo"]=thread
+    response=RedirectResponse("/caso?"+urlencode(params),status_code=303)
     response.delete_cookie("lina_gmail",path="/api/gmail/callback")
     return response

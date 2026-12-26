@@ -39,3 +39,7 @@ En el ejemplo comunicado por Dirección faltaba un estado de lectura y había un
 ## Integración 10
 
 La captura de la 09 mostró que un saludo arrastró el caso anterior y una petición posterior quedó retenida. No se conoce la frase que activó el filtro. La nueva decisión de alcance añade una llamada local en turnos ordinarios. Se conservan las declaraciones y las conversaciones guardadas. Las respuestas anteriores al protocolo 10 no se usan como ejemplos de investigación.
+
+## 26 de diciembre de 2026 · Integración 11
+
+Se retiró el consumo del permiso en cada mensaje y la obligación de empezar por una búsqueda cuando hay permiso. Se conserva la decisión aislada de alcance para conversación social. La conexión regresa a la consulta de origen. Sin cambios de modelo o Modelfile.

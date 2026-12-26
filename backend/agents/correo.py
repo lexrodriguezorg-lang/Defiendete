@@ -83,7 +83,10 @@ def excerpts(label,text,mid,kind):
 
 
 class Mailbox:
-    def __init__(self,email,grant):
+    def __init__(self,email,grant,thread=None):
+        self.thread=thread
+        self.permission=grant.get("threads",{}).get(thread)
+        self.explicit=thread is None
         self.email=email
         self.grant=grant
         self.ids={}
@@ -112,7 +115,9 @@ class Mailbox:
 
     def get(self,path,**params):
         from api.routes.gmail import BASE, session
-        if session(self.email) is not self.grant:
+        if (session(self.email) is not self.grant or
+                (self.thread is not None and (self.permission is None or
+                 self.grant.get("threads",{}).get(self.thread) is not self.permission))):
             raise PermissionError
         with httpx.Client(timeout=15,trust_env=False,follow_redirects=False) as client:
             with client.stream("GET",BASE+"/messages"+path,params=params,
@@ -211,7 +216,7 @@ def mail_problem(mail, hits):
     status = " · ".join(dict.fromkeys(mail.notice))
     return (status + ". " if status else "") + (
         "No hay texto de correos o adjuntos seleccionado para el análisis. "
-        "Se conservó tu mensaje. Puedes volver a autorizar Gmail y precisar el remitente o el asunto.")
+        "Se conservó tu mensaje. Puedes precisar el remitente o el asunto y volver a enviar.")
 
 
 def failure_reason(error):

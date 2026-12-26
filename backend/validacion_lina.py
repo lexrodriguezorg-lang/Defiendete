@@ -32,7 +32,7 @@ def run():
     from inventario_lina import inventory
     if os.environ.get("LINA_VALIDATION")!="1":
         raise RuntimeError("Se requiere la base temporal de validación")
-    dest=Path(os.environ["LINA_REPORT"]).parent/("LINA-10-"+uuid.uuid4().hex[:8]+".jsonl")
+    dest=Path(os.environ["LINA_REPORT"]).parent/("LINA-11-"+uuid.uuid4().hex[:8]+".jsonl")
     print("Informe local de prueba:",dest,flush=True)
     failures=[]
     code="CEDRO-"+uuid.uuid4().hex[:6].upper()

@@ -47,3 +47,7 @@ Prueba manual con datos ficticios. Aclarar que otra persona solicitó el présta
 ## Integración 10
 
 61 pruebas de backend, 5 de arranque y 3 de transmisión. Compilación React y verificación de autorización y reenvío en Chromium con cuenta temporal y eventos de transporte controlados. No se simularon respuestas de Lina. Pendiente comprobar con Gemma si saluda sin retomar la deuda, si solicita permiso y si interpreta adecuadamente los extractos. Medir latencia del paso inicial.
+
+## Integración 11
+
+64 pruebas de backend, 5 del actualizador y 3 de transmisión. React compilado. Chromium con sesión de prueba y transporte controlado verificó dos envíos consecutivos sin reactivar, recarga, consulta distinta y pausa. Backend probó autorización por cuenta y consulta, caducidad, revocación y retorno OAuth. No se simuló inferencia. Pendiente probar con Gemma y Gmail reales que un saludo no consulta el correo y una petición pertinente sí obtiene extractos sin una nueva autorización.

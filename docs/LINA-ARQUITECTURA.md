@@ -38,3 +38,7 @@ Sin autorización, el planificador puede pedir permiso mediante solicitar_gmail.
 ## Integración 10 · Alcance del turno
 
 En mensajes sin permiso de correo ni documento nuevo, el propio modelo decide sobre el mensaje aislado si basta conversar, si necesita evaluar el contexto o si debe pedir permiso para Gmail. En conversación independiente se usa la personalidad original completa y el mensaje, sin ficha, historial, herramientas ni fuentes. Pedir permiso nunca concede lectura. Los envíos con permiso explícito siguen el ciclo de investigación de correo. No se añadieron listas de palabras.
+
+## Integración 11 · Autonomía de Gmail
+
+Sustituye el permiso por mensaje de las versiones anteriores. La autorización local se vincula a la sesión OAuth del ciudadano, la cuenta y el identificador de consulta. El servidor comprueba la titularidad de la consulta y el permiso antes del turno. Cada petición a Google verifica que sigue vigente la misma autorización. La pausa invalida la autorización incluso si se reactiva después. Cada turno recibe identificadores de correo nuevos. El modelo puede conversar sin herramientas, elegir Gmail u otra fuente, y seleccionar los mensajes y adjuntos. No hay búsqueda automática en todos los turnos.

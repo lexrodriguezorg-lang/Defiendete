@@ -46,3 +46,7 @@ La conexión y el permiso de un solo envío siguen separados. Usar Gmail activa 
 ## Integración 10
 
 Después de un bloqueo sin permiso de correo, el ciudadano con cuenta vinculada puede reenviar el borrador autorizando una lectura puntual. Se indica por separado si el control detectó una gestión o enlace, una atribución de identidad o una referencia inválida. El motivo identifica la regla activada y no demuestra que el modelo haya mentido.
+
+## Integración 11 · Gmail automático
+
+Conectar desde una consulta habilita lectura autónoma para esa consulta durante la sesión. Se puede pausar con el botón Gmail automático. Una consulta distinta necesita habilitación independiente. El permiso de Google permite leer el buzón completo. La selección de mensajes pertinentes depende de Lina. La sesión en memoria dura como máximo aproximadamente una hora y termina al desconectar o reiniciar. Se conservan extractos cifrados ya guardados. Sin envío ni cambios en Gmail.

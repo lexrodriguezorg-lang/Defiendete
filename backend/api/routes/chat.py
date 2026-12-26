@@ -191,7 +191,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             persona=model.get("system") or ""
             if not persona.strip():
                 raise Incomplete
-            yield event(progress="Evaluando qué revisar en Gmail…" if mail else "Preparando respuesta…")
+            yield event(progress="Evaluando qué revisar en Gmail…" if mail and mail.explicit else "Preparando respuesta…")
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
             last=trace[-1] if trace else {}
             if last.get("tool")=="solicitar_gmail":
@@ -199,7 +199,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["result"]="gmail_permission_requested"
                 yield event(done=True,needs_gmail=True)
                 return
-            if mail is not None and not mail.searched:
+            if mail is not None and mail.explicit and not mail.searched:
                 stats["result"]="gmail_no_query"
                 question=last.get("query","").strip() if last.get("tool")=="aclarar_busqueda" else ""
                 if question.endswith("?"):
@@ -219,10 +219,9 @@ async def generate(turn, owner, card, previous, base, mail=None):
             stats.update(source_count=len(hits),source=source or "Sin herramientas")
             omitted=len(prompt)-2<2*turn.revision
             mail_status = None
-            if mail is not None:
+            if mail is not None and mail.searched:
                 count = len({h["gmail_id"] for h in hits if h.get("gmail_id")})
-                mail_status = ("Sin búsqueda en Gmail" if not mail.searched else
-                    "Lectura parcial de Gmail. Revisa las fuentes." if any(
+                mail_status = ("Lectura parcial de Gmail. Revisa las fuentes." if any(
                         r.get("failed") and r["tool"] in {"leer_correo","leer_adjunto"} for r in trace
                     ) else "Gmail · Extractos de "+str(count)+(" mensaje" if count==1 else " mensajes"))
             yield event(source=source,windowed=omitted,mail_status=mail_status)
@@ -346,7 +345,9 @@ async def converse(turn:Turn,owner=Depends(citizen)):
         if not grant or os.getenv("LINA_VALIDATION")=="1":
             raise HTTPException(409,"Vuelve a conectar Gmail para esta consulta.")
         if not turn.gmail_account or turn.gmail_account!=grant["account"]:
-            raise HTTPException(409,"La cuenta conectada cambió. Comprueba Gmail y vuelve a autorizar este envío.")
-        mail=Mailbox(owner,grant)
+            raise HTTPException(409,"La cuenta conectada cambió. Comprueba Gmail y verifica el permiso de esta consulta.")
+        mail=Mailbox(owner,grant,turn.thread)
+        if mail.permission is None:
+            raise HTTPException(409,"Gmail está pausado para esta consulta. Actualiza la conexión.")
     busy.add(key)
     return StreamingResponse(generate(turn,owner,card,old,base,mail),media_type="application/x-ndjson")
