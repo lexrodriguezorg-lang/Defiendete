@@ -1,7 +1,7 @@
 import {useState,useRef} from 'react'
 import {Link,useNavigate} from 'react-router-dom'
 import {ArrowUpRight,ArrowRight,Scale,FileText,CalendarDays,MessagesSquare,CornerDownRight} from 'lucide-react'
-import {startDraft} from './draft'
+import {activeDraftId,clearDraft,readDraft,startDraft} from './draft'
 import Logo from '../components/ui/Logo'
 import art from '../assets/expediente.webp'
 import './Landing.css'
@@ -17,9 +17,16 @@ const guide=[
  [CalendarDays,'Decide cómo avanzar','Organiza tareas y fechas. Si necesitas apoyo profesional, revisa el alcance antes de compartir tu información.']
 ]
 export default function Landing({invitation}){
-  const [text,setText]=useState('')
-  const navigate=useNavigate(), field=useRef(null)
+  const [text,setText]=useState(()=>{const id=activeDraftId();return id?readDraft(id):''})
+  const [composeOpen,setComposeOpen]=useState(false)
+  const navigate=useNavigate(), field=useRef(null), opener=useRef(null)
   const blocked=invitation&&(!invitation.ready||invitation.loading||invitation.joining)
+  const expanded=Boolean(invitation||composeOpen)
+  function toggleCompose(){
+    const next=!composeOpen
+    setComposeOpen(next)
+    if(next)requestAnimationFrame(()=>field.current?.focus())
+  }
   function send(e){
     e.preventDefault()
     if(blocked)return
@@ -33,11 +40,18 @@ export default function Landing({invitation}){
     <section className="p20-width p20-intro">
       <div className="p20-copy">
         <div className="p20-eyebrow"><span/>Orientación jurídica en Colombia</div>
-        <h1>Tener la razón<br/>no basta. <em>Hay que<br/>saber defenderla.</em></h1>
+        <h1>Tener la razón<br/>no basta. <em>Hay que<br className="p20-mobile-hide"/> saber defenderla.</em></h1>
         <p>Cuéntanos qué pasó. Te ayudamos a ordenar los hechos, identificar qué falta y decidir por dónde empezar.</p>
-        <form onSubmit={send} className="p20-compose">
-          <textarea ref={field} aria-label="¿Qué te preocupa?" maxLength={4500} rows={2} value={text} placeholder="Escribe tu situación con tus propias palabras…" onChange={e=>setText(e.target.value)}
-            onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)}}/>
+        {!invitation&&<button ref={opener} type="button" className="p20-mobile-open" aria-expanded={expanded}
+          aria-controls="p20-composer" onClick={toggleCompose}>
+          {expanded?'Ocultar consulta':'Cuéntale a Lina qué pasó'} <ArrowRight size={18}/>
+        </button>}
+        <form id="p20-composer" onSubmit={send} className={'p20-compose '+(expanded?'is-open':'')}>
+          <textarea ref={field} aria-label="¿Qué te preocupa?" maxLength={4500} rows={2} value={text} placeholder="Escribe tu situación con tus propias palabras…" onChange={e=>{const value=e.target.value;setText(value);if(value)startDraft(value);else clearDraft(activeDraftId())}}
+            onKeyDown={e=>{
+              if(e.key==='Escape'&&!invitation){e.preventDefault();setComposeOpen(false);opener.current?.focus()}
+              else if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing)send(e)
+            }}/>
           <div><span><Scale size={17}/> {invitation?'Solo datos ficticios':'Consulta gratuita con IA'}</span>
             <button disabled={blocked}>{invitation?.joining?'Entrando…':invitation?'Entrar al piloto':'Iniciar consulta'} <ArrowUpRight size={18}/></button></div>
         </form>

@@ -1,4 +1,4 @@
-import {readDraft, clearDraft} from './draft'
+import {activeDraftId, readDraft, updateDraft, clearDraft} from './draft'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, pilot } from '../context/AuthContext'
@@ -33,11 +33,13 @@ export default function Caso() {
   }
   const location = useLocation()
   const navigate = useNavigate()
+  const owner=user.email||user.id
+  const draftId=first||location.state?.draftId||activeDraftId(owner)
   const requested = new URLSearchParams(location.search).get('actuacion')
   const [workspace, setWorkspace] = useState(null)
   const [thread,setThread] = useState('')
   const [turns,setTurns] = useState([])
-  const [draft,setDraft] = useState(readDraft(first||location.state?.draftId) || '')
+  const [draft,setDraft] = useState(readDraft(draftId,owner) || '')
   const [doc,setDoc] = useState(null)
   const [pending,setPending] = useState(null)
   const [error,setError] = useState('')
@@ -104,7 +106,8 @@ export default function Caso() {
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
     setReady(false); setBusy(true); setTurns([]); setError(''); setDoc(null); setPending(null)
-    setDraft(readDraft(first||location.state?.draftId) || '')
+    setDraft(readDraft(draftId,owner) || '')
+    if(first)clearFirst()
     ;(async()=>{
       try {
         const w = await (await api('workspace',{signal:ctrl.signal})).json()
@@ -117,6 +120,7 @@ export default function Caso() {
     })()
     return ()=>ctrl.abort()
   },[location.key,user.token])
+  useEffect(()=>{if(draftId&&ready)updateDraft(draftId,draft,owner)},[draft,draftId,owner,ready])
   useEffect(()=>{ const box=scroll.current; if(box && follow.current) box.scrollTop=box.scrollHeight },[turns,pending])
   useEffect(()=>{
     if(restricted || !mail || busy || mailBusy)return
@@ -137,8 +141,10 @@ export default function Caso() {
     return ()=>{ctrl.abort();clearInterval(timer);window.removeEventListener('focus',refresh)}
   },[mail,busy,mailBusy,user.token])
   function choose(id){
-    if(!busy && !mailBusy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
+    if(!busy && !mailBusy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?'))){
+      if(draft||doc)clearDraft(draftId,owner)
       navigate('/caso?actuacion='+encodeURIComponent(id))
+    }
   }
   async function mailAction(action,file) {
     if(busy||mailBusy)return
@@ -199,7 +205,6 @@ export default function Caso() {
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
-    setDraft('')
     try {
       if(!id){
         const item={id:caseId,kind:'chat',title:text.slice(0,64),verification:'Por verificar'}
@@ -217,7 +222,7 @@ export default function Caso() {
           setDraft(text);setNeedsMail(true)
           return
         }
-        clearDraft();setTurns([...turns,current]);setDoc(null)
+        clearDraft(draftId,owner);setDraft('');setTurns([...turns,current]);setDoc(null)
         if(current.locked){
           setAccessError('')
           setGate({mode:'register',thread:id})
@@ -235,19 +240,13 @@ export default function Caso() {
       if(id)try{
         const saved=await read(id,signal)
         setTurns(saved.turns)
-        if(saved.turns.some(x=>x.request===request)){setDraft('');setDoc(null);setError('El turno ya quedó guardado.')}
+        if(saved.turns.some(x=>x.request===request)){clearDraft(draftId,owner);setDraft('');setDoc(null);setError('El turno ya quedó guardado.')}
       }catch{setReady(false)}
     }finally{
       inFlight.current=false
       if(!signal.aborted){setBusy(false);setPending(null)}
     }
   }
-  useEffect(()=>{
-    if(ready&&!busy&&draft&&mail&&(first||location.state?.draftId)&&readDraft(first||location.state?.draftId)&&!inFlight.current){
-      clearFirst();clearDraft()
-      send()
-    }
-  },[first,ready,busy,mail,draft])
   const inputProps={value:draft,onChange:e=>{setNeedsMail(false);setDraft(e.target.value)},maxLength:4500,disabled:busy||mailBusy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
   const locked=busy||!ready||mailBusy||(!mail&&!mailError)

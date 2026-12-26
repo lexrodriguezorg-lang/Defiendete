@@ -21,6 +21,7 @@
 .p20-compose button{border:0;background:#00685d;color:white;padding:13px 18px;border-radius:9px;font-size:14px;white-space:nowrap}
 .p20-compose button:hover{background:#10362e}
 .p20-compose button:disabled{opacity:.55;cursor:default}
+.p20-mobile-open{display:none}
 .p20-ideas{display:flex;flex-wrap:wrap;margin-top:15px;gap:7px}
 .p20-ideas button{background:transparent;border-radius:50px;border:1px solid #d0d9d1;font:500 12px/1.35 system-ui;color:#31534c;padding:7px 12px}
 .p20-ideas button:hover{background:#e6efe7}
@@ -38,5 +39,5 @@
 .p20-intro{grid-template-columns:56% 44%}.p20-art{width:140%;margin-left:-15%}.p20-compose span{font-size:12px}.p20-compose{padding:14px}
 }
 @media(max-width:720px){
-.p20-intro,.p20-trio{display:flex;flex-direction:column;gap:26px}.p20-copy{width:100%}.p20-intro{padding:36px 0 12px}.p20-art{width:105%;margin:0;max-width:520px}.portada20 h1{font-size:clamp(37px,10.8vw,62px);margin:20px 0}.p20-compose button{padding:12px;font-size:13px;gap:4px}.p20-compose span svg{display:none}.p20-compose span{max-width:130px}.p20-ideas{gap:5px}.p20-ideas button{padding:6px 9px}.p20-guide{padding:40px 0}.p20-end{display:block}.portada20 header{gap:14px;flex-wrap:wrap}.p20-eyebrow{font-size:10px}.p20-compose{margin-top:20px}
+.p20-intro,.p20-trio{display:flex;flex-direction:column;gap:20px}.p20-copy{width:100%}.p20-intro{padding:30px 0 12px}.p20-art{width:88%;margin:0 auto;max-width:360px}.p20-art img{max-height:190px;object-fit:contain}.portada20 h1{font-size:clamp(34px,9vw,46px);margin:17px 0}.p20-mobile-hide{display:none}.p20-mobile-open{width:100%;margin-top:18px;border:0;border-radius:10px;background:#00685d;color:#fff;display:flex;align-items:center;justify-content:center;gap:9px;padding:14px 18px;font:650 15px/1.35 system-ui}.p20-mobile-open:hover,.p20-mobile-open:focus-visible{background:#10362e}.p20-mobile-open:focus-visible{outline:3px solid #ce8738;outline-offset:3px}.p20-compose{display:none;margin-top:12px}.p20-compose.is-open{display:block}.p20-compose button{padding:12px;font-size:13px;gap:4px}.p20-compose span svg{display:none}.p20-compose span{max-width:130px}.p20-ideas{gap:5px}.p20-ideas button{padding:6px 9px}.p20-guide{padding:40px 0}.p20-end{display:block}.portada20 header{gap:14px;flex-wrap:wrap}.p20-eyebrow{font-size:10px}
 }
