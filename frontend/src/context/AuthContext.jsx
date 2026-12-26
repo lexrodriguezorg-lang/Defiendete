@@ -22,7 +22,12 @@ const DEMO_USERS = [
 const makeToken = (email, role) =>
   btoa(JSON.stringify({ sub: email, role, exp: Date.now() + 86_400_000 }))
 
-export const AuthProvider = ({ children }) => {
+import { paired } from '../bridge'
+import Conexion from './Conexion'
+
+export const AuthProvider=({children})=>paired?<Conexion context={AuthContext}>{children}</Conexion>:<PublicAuth>{children}</PublicAuth>
+
+const PublicAuth = ({ children }) => {
   const [user, setUser]       = useState(null)
   const [loading, setLoading] = useState(true)
 

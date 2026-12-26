@@ -5,7 +5,7 @@ import {oferta} from './oferta'
 import Logo from '../components/ui/Logo'
 import Luz from '../components/Luz'
 import {ConsultationLink} from '../components/SiteLayout'
-import ConsultaInicio from './ConsultaInicio'
+import ConsultaInicio,{ChatLauncher} from './ConsultaInicio'
 import Metodo,{Profesionales} from './Metodo'
 import {useAuth} from '../context/AuthContext'
 import justice from '../assets/justicia.webp'
@@ -39,6 +39,9 @@ export default function Landing({invitation}){
   const {user}=useAuth()
   const lawyer=user?.role==='abogado'
   const swipe=useRef(null)
+  const chat=useRef(null)
+  const [chatOpen,setChatOpen]=useState(false)
+  const openChat=()=>setChatOpen(true)
   const current=scenes[n]
   function next(step){setN(i=>(i+scenes.length+step)%scenes.length)}
   function swipeEnd(e){
@@ -50,7 +53,7 @@ export default function Landing({invitation}){
   }
   useEffect(()=>{
     function keys(e){
-      if(invitation||e.metaKey||e.ctrlKey||e.altKey||window.scrollY>innerHeight*.72||e.target.closest('input,textarea,select,dialog,header,details'))return
+      if(invitation||e.metaKey||e.ctrlKey||e.altKey||window.scrollY>innerHeight*.72||e.target.closest('input,textarea,select,dialog,header,details,.talk24'))return
       if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();next(e.key==='ArrowRight'?1:-1)}
     }
     window.addEventListener('keydown',keys)
@@ -73,7 +76,10 @@ export default function Landing({invitation}){
           </div>
           <div className="stage-actions">
             {current.link?<Link className="df-cta" to={current.link}>{current.button}<ArrowUpRight size={21}/></Link>
-              :lawyer?<ConsultationLink/>:<ConsultaInicio value={draft} onChange={setDraft}/>}
+              :lawyer?<ConsultationLink/>:<>
+                <button type="button" className="df-cta start24" onClick={openChat} aria-haspopup="dialog" aria-controls="chat24">Consultar gratis <ArrowRight size={19}/></button>
+                <ConsultaInicio value={draft} onChange={setDraft}/>
+              </>}
           </div>
         </div>
       </div>
@@ -91,5 +97,6 @@ export default function Landing({invitation}){
         {lawyer?<ConsultationLink/>:<ConsultaInicio closing value={draft} onChange={setDraft}/>}
       </div>
     </section>
+    {!lawyer&&<ChatLauncher value={draft} onChange={setDraft} invite={!user&&n===0} chat={chat} open={openChat} isOpen={chatOpen} close={()=>setChatOpen(false)}/>}
   </main>
 }

@@ -1,0 +1,8 @@
+.pair24{display:grid;align-items:center;background:radial-gradient(ellipse at 85% -20%,#153330,transparent 60%),#090c0f;padding:46px 6%}
+.pair24 section{max-width:555px;margin:auto}
+.pair24 section>div{display:flex;align-items:center;gap:10px;color:#58e2cb;margin:42px 0 15px;font-size:14px;overflow-wrap:anywhere}
+.pair24 h1{font:560 clamp(35px,4vw,54px)/1.05 Manrope,sans-serif;letter-spacing:-.05em;margin-bottom:26px}
+.pair24 p{font:400 17px/1.55 'DM Sans',sans-serif;color:#c9d4d5;margin-bottom:18px}
+.pair24 p[role=alert]{color:#ffd29a}
+.pair24 button.df-cta{margin:10px 0 22px;font-size:15px;gap:12px}
+.pair24 button:last-child{display:block;font-size:14px;color:#ccd6d5}

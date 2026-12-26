@@ -16,6 +16,19 @@ test('Marca y titular de Defiéndete',()=>{
   assert.equal(oferta,'La orientación inicial es gratis. Se cotizan la estrategia detallada y los documentos según el caso.')
   assert.doesNotMatch(landing,/Ver un ejemplo/)
 })
+test('El CTA móvil, la burbuja y los formularios comparten el borrador sin enviarlo desde la portada',()=>{
+  const landing=read('pages/Landing.jsx').toString()
+  const chat=read('pages/ConsultaInicio.jsx').toString()
+  const style=read('pages/Landing.css').toString()
+  assert.match(landing,/onClick=\{openChat\}[^>]*>Consultar gratis/)
+  assert.match(landing,/<ChatLauncher value=\{draft\} onChange=\{setDraft\}.*open=\{openChat\}/)
+  assert.match(style,/\.stage-actions \.entry23\s*\{display:none/)
+  assert.match(chat,/aria-label="Abrir chat"/)
+  assert.match(chat,/aria-label="Descartar saludo"/)
+  assert.match(chat,/!invite\|\|value\|\|isOpen\|\|seen\(\)/)
+  assert.match(chat,/navigate\('\/caso',\{state:\{draftId:startDraft\(text\)\}\}\)/)
+  assert.doesNotMatch(chat,/available\(|fetch\(|localStorage|setItem\([^)]*(?:text|value)/)
+})
 test('El borrador solo se recupera con su identificador, una vez eliminado no se restaura',()=>{
   globalThis.crypto??=webcrypto
   const id=startDraft('texto de prueba')

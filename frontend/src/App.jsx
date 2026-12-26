@@ -1,4 +1,4 @@
-import { useEffect } from 'react'
+import { useEffect, lazy, Suspense } from 'react'
 import { BrowserRouter, Routes, Route, Navigate, useLocation } from 'react-router-dom'
 import { AuthProvider, useAuth } from './context/AuthContext'
 import PrivateRoute from './components/auth/PrivateRoute'
@@ -16,6 +16,9 @@ import DashboardAbogado from './pages/DashboardAbogado'
 import Login from './pages/Login'
 import Registro from './pages/Registro'
 import './index.css'
+import {paired} from './bridge'
+const ChatPiloto=lazy(()=>import('./piloto/Caso'))
+const PanelPiloto=lazy(()=>import('./piloto/DashboardUsuario'))
 
 /* Sube al inicio de la página en cada cambio de ruta */
 const ScrollToTop = () => {
@@ -37,7 +40,7 @@ const App = () => {
     <AuthProvider>
       <BrowserRouter>
         <ScrollToTop />
-        <Routes>
+        <Suspense fallback={<main role="status" className="df-site" style={{padding:'10vh 7%'}}>Abriendo tu espacio…</main>}><Routes>
 
           {/* ── Páginas públicas con SiteLayout (nav propio, dark theme) ── */}
           <Route path="/"
@@ -57,7 +60,7 @@ const App = () => {
           />
 
           {/* ── Funnel — usa su propio layout ── */}
-          <Route path="/caso" element={<Caso />} />
+          <Route path="/caso" element={paired?<ChatPiloto/>:<Caso/>} />
 
           {/* ── Auth ── */}
           <Route path="/login"    element={<GuestRoute><Login /></GuestRoute>} />
@@ -69,7 +72,7 @@ const App = () => {
             path="/dashboard/usuario"
             element={
               <PrivateRoute role="ciudadano">
-                <><Navbar /><DashboardUsuario /></>
+                {paired?<PanelPiloto/>:<><Navbar /><DashboardUsuario /></>}
               </PrivateRoute>
             }
           />
@@ -85,7 +88,7 @@ const App = () => {
           {/* Fallback */}
           <Route path="*" element={<Navigate to="/" replace />} />
 
-        </Routes>
+        </Routes></Suspense>
       </BrowserRouter>
     </AuthProvider>
   )
