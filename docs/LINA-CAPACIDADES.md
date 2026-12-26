@@ -22,3 +22,7 @@ No hay conexión automática a Fiscalía, Rama Judicial ni servicios de pago. No
 ## Cambios vigentes en 04
 
 Se incorpora leer_documento para que Lina pueda elegir leer el último adjunto sin adivinar su identificador ni su página. En documentos largos devuelve los dos primeros bloques y los dos últimos. La búsqueda y lectura de páginas siguen disponibles para el centro. Los tipos de evidencia distinguen biblioteca, adjunto, inventario, declaración y catálogo. En SQLite la consulta del agente usa frase para expresiones de hasta dos términos y proximidad para consultas extensas. Puede perder coincidencias y no certifica pertinencia jurídica. La elección de investigar no consulta listas de palabras.
+
+## Gmail 05
+
+Una consulta de Gmail por turno autorizado, hasta seis encabezados y seis operaciones totales. Las operaciones buscar_correo, leer_correo y leer_adjunto se ofrecen según permisos y resultados anteriores. Sin acceso por defecto. Mensajes en texto o HTML convertido en texto sin cargar recursos externos. Archivos TXT UTF-8 y PDF con texto de hasta 5 MiB y 40 páginas. Hasta doce candidatos de archivo por turno. Los documentos largos aportan extractos del comienzo y final, hasta 2000 caracteres por elemento. Sin OCR, ZIP, DOCX ni lectura completa garantizada. Las referencias llevan al original en Gmail. La cuenta abierta en Gmail debe coincidir con la conectada. Un resultado vacío no prueba ausencia de actuaciones.

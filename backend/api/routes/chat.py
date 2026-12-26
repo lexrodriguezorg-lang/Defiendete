@@ -21,6 +21,8 @@ from config import get_settings
 from db.workspace import database, seal, unseal
 from llm import _validate_local
 from agents.investigacion import investigate
+from agents.correo import Mailbox
+from api.routes.gmail import session
 
 router = APIRouter()
 busy = set()
@@ -91,6 +93,7 @@ class Turn(BaseModel):
     thread: str = Field(min_length=1,max_length=120)
     revision: int = Field(ge=0)
     request: uuid.UUID
+    gmail: bool = Field(default=False,strict=True)
     document: str = Field(default="",max_length=96000)
 
 
@@ -135,7 +138,7 @@ class Incomplete(Exception):
     pass
 
 
-async def generate(turn, owner, card, previous, base):
+async def generate(turn, owner, card, previous, base, mail=None):
     start=time.monotonic()
     stats={"result":"cancelled","source_count":0}
     def elapsed(): return round((time.monotonic()-start)*1000)
@@ -147,7 +150,7 @@ async def generate(turn, owner, card, previous, base):
             persona=model.get("system") or ""
             if not persona.strip():
                 raise Incomplete
-            prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats)
+            prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
             stats.update(source_count=len(hits),source=source or "Sin herramientas")
             omitted=len(prompt)-2<2*turn.revision
             yield event(source=source,windowed=omitted)
@@ -217,5 +220,11 @@ async def converse(turn:Turn,owner=Depends(citizen)):
     card,old,n=read(*key,limit=60)
     if key in busy or turn.revision!=n or any(t["request"]==str(turn.request) for t in old):
         raise HTTPException(409,"Otro turno está en curso o ya se guardó. Recarga el historial.")
+    mail=None
+    if turn.gmail:
+        grant=session(owner)
+        if not grant or os.getenv("LINA_VALIDATION")=="1":
+            raise HTTPException(409,"Vuelve a conectar Gmail para esta consulta.")
+        mail=Mailbox(owner,grant)
     busy.add(key)
-    return StreamingResponse(generate(turn,owner,card,old,base),media_type="application/x-ndjson")
+    return StreamingResponse(generate(turn,owner,card,old,base,mail),media_type="application/x-ndjson")

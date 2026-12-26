@@ -21,3 +21,7 @@ Las métricas separan decisión y respuesta, primera salida visible, tokens, vel
 En Linux pasaron 36 pruebas de backend, 5 del actualizador y 3 del lector de flujo. Se revisó además la construcción del contexto de las 17 entradas del informe 03, sin realizar inferencias ni publicar el informe. Se comprobó que la fecha corregida permaneciera disponible y que cinco diagnósticos observados no entraran en el contexto reconstruido. La prueba de SQLite descartó un cargo de secretario ejecutivo al buscar título ejecutivo. El lector alcanzó el marcador del final del adjunto largo de prueba.
 
 Para conversar se usa INICIAR.cmd sin argumentos. La batería opcional con --test guarda ahora LINA-04-*.jsonl. No se ejecutó la batería 04 en Windows ni se midió la calidad de las respuestas de Gemma 04. Los resultados de 03 no validan 04.
+
+## Versión 05
+
+Pruebas de contratos de Gmail con datos ficticios en test_gmail.py. Se cubren permisos por usuario, estado y PKCE, rechazo de autorizaciones ampliadas, desconexión, selección de IDs, texto HTML sin recursos externos, archivo TXT y límites. La verificación local de infraestructura no autentica a Google ni simula respuestas de Lina. La prueba de extremo a extremo requiere consentimiento real en el PC y conversación manual. La batería anterior con --test excluye Gmail.

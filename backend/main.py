@@ -11,7 +11,7 @@ from starlette.middleware.trustedhost import TrustedHostMiddleware
 import structlog
 
 from config import get_settings
-from api.routes import auth, workspace, chat
+from api.routes import auth, workspace, chat, gmail
 
 settings = get_settings()
 
@@ -89,10 +89,11 @@ async def local(request, call_next):
 app.include_router(auth.router, prefix="/api/auth")
 app.include_router(workspace.router, prefix="/api/workspace")
 app.include_router(chat.router, prefix="/api/chat")
+app.include_router(gmail.router, prefix="/api/gmail")
 
 @app.get("/health")
 async def health():
-    return {"service":"defiendete-lina-local","version":"04","status":"ok"}
+    return {"service":"defiendete-lina-local","version":"05","status":"ok"}
 
 dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 if (dist/"assets").is_dir():

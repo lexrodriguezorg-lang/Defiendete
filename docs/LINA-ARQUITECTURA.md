@@ -10,3 +10,11 @@ La rama ingenieria/lina-recuperacion-03 continúa desde 2532ed82. El nombre de l
 6. La traza de cada turno completado permanece cifrada. La API de historial la omite. La interfaz recibe referencias y el tipo de fuente. Los controles de salida previos se mantienen para afirmaciones externas y citas inválidas, sin clasificar la intención del usuario.
 
 El arranque habitual sirve React y FastAPI desde 127.0.0.1:8010. Conserva la base existente en LOCALAPPDATA/Defiendete/Lina02. La validación automática es opcional y separada del arranque interactivo.
+
+## Versión 05 · Gmail local
+
+Se mantiene la rama de recuperación y /health indica 05. Solo se solicita https://www.googleapis.com/auth/gmail.readonly mediante cliente de escritorio, PKCE S256, estado de un uso de diez minutos y cookie HttpOnly ligada al navegador. El retorno es http://127.0.0.1:8010/api/gmail/callback. El cliente de escritorio se cifra por usuario con la clave local existente. El token de acceso queda en memoria del servidor, como máximo una hora. No se solicita acceso offline. Se descartan permisos adicionales y no se entregan tokens a React ni a Gemma.
+
+La autorización de Google comprende el buzón. Una casilla desactivada inicialmente concede uso para un mensaje. Cada turno dispone de un conjunto nuevo de identificadores efímeros. Lina puede decidir buscar al principio del turno, elegir encabezados y leer cuerpos y adjuntos. Las llamadas de Gmail emplean GET contra el usuario me. Los correos y adjuntos son datos no confiables. Ninguna instrucción de un mensaje habilita otra búsqueda, envío o enlace remoto. Se conservan los resultados de investigación de los turnos completados en la traza cifrada del ciudadano y la actuación, incluidos encabezados que no se seleccionen como fuentes. Desconectar descarta el token local y no borra el expediente. La revocación completa se gestiona en la cuenta de Google.
+
+El mecanismo de seguridad impide métodos de escritura. No garantiza que el modelo ignore cualquier instrucción incrustada ni que seleccione siempre el documento adecuado. Probar primero en un expediente de prueba.

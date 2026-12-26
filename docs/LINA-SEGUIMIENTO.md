@@ -11,3 +11,11 @@ Comparar la presentación directa e integrada y revisar las decisiones, fuentes,
 ## Corrección 04 tras la prueba local
 
 El piloto 03 completó 15 de 17 intervenciones con diez alertas. El modelo fue Gemma 3 de 3,9B, SYSTEM de 5329 caracteres. La integración filtró diagnósticos hacia el mensaje del ciudadano, repitió herramientas y confundió normativa con documentos. No se modificaron pesos ni Modelfile. Se aislaron decisiones y respuesta, se limitó el menú según datos reales y se revisaron memoria y origen de fuentes. La siguiente evaluación corresponde a Alex conversando directamente desde Nueva consulta. El inicio normal no ejecuta el piloto.
+
+## Activación 05 · Gmail de solo lectura
+
+1. Usar un proyecto propio de Defiéndete en Google Cloud. Habilitar Gmail API. En Google Auth Platform configurar el consentimiento, el público de prueba y el usuario autorizado. Mantener el proyecto de escritorio en pruebas. Seleccionar solo gmail.readonly. Crear un cliente de aplicación de escritorio y descargar el JSON. No subirlo al repositorio ni enviarlo por chat.
+2. Cerrar el servidor anterior e iniciar INICIAR.cmd sin argumentos. Abrir el sitio en 127.0.0.1, iniciar sesión como ciudadano y abrir Gmail. Seleccionar el JSON local una vez y pulsar Conectar con Google. Elegir la cuenta, revisar la autorización y volver a Nueva consulta.
+3. Activar la casilla para este turno y pedir la revisión de un expediente por radicado. Verificar las referencias frente a los originales. Si se agota la sesión, conectar de nuevo. Usar Desconectar para descartar el acceso local. Para revocar el consentimiento visitar https://myaccount.google.com/connections.
+
+Guía de Google https://developers.google.com/workspace/gmail/api/quickstart/python

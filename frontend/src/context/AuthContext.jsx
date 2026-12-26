@@ -69,7 +69,14 @@ export const AuthProvider = ({ children }) => {
         login: (email, password, role) =>
           authenticate("login", { email, password, role }),
         register: (data) => authenticate("register", data),
-        logout: () => {clearDraft(); persist(null)},
+        logout: () => {
+          if (user?.token && user.role==='ciudadano') {
+            fetch('/api/gmail/session',{method:'DELETE',keepalive:true,
+              headers:{Authorization:'Bearer '+user.token}}).catch(()=>{})
+          }
+          clearDraft()
+          persist(null)
+        },
         isAuthenticated: !!user,
       }}
     >

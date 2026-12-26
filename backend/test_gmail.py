@@ -1,0 +1,112 @@
+"""Contratos de Gmail con mensajes ficticios. Ninguna llamada a Google ni a Lina."""
+import base64
+import json
+import os
+import tempfile
+import time
+import unittest
+import uuid
+from pathlib import Path
+from unittest.mock import patch
+from urllib.parse import urlsplit,parse_qs
+from cryptography.fernet import Fernet
+from fastapi.testclient import TestClient
+from agents.correo import Mailbox, MAIL, decoded
+from agents.investigacion import available, validated
+
+
+class Messages(unittest.TestCase):
+    def setUp(self):
+        self.box=Mailbox("test@example.org",{})
+        self.messages={
+            "": {"messages":[{"id":"abc"}]},
+            "metadata":{"payload":{"headers":[{"name":"Subject","value":"Aviso ficticio"}]}},
+            "full":{"payload":{"parts":[
+                {"mimeType":"text/html","body":{"data":base64.urlsafe_b64encode(
+                    b'<script>secreto</script><p>Aviso </p><img src="https://example.net/pixel">').decode()}},
+                {"filename":"nota.txt","body":{"size":6,"attachmentId":"xyz"}},
+                {"filename":"salida.exe","body":{"size":100,"attachmentId":"abc"}}]}},
+            "/abc/attachments/xyz":{"data":"Q0VEUk8="}}
+        self.box.get=lambda path,**kwargs:self.messages[kwargs.get("format",path)]
+
+    def test_permission(self):
+        self.assertFalse(MAIL.intersection(available([],[],[])))
+        self.assertEqual(MAIL.intersection(available([],[],[],mail=self.box)),{"buscar_correo"})
+        with self.assertRaises(ValueError):
+            validated('{"tool":"leer_correo","query":"M1"}',available([],[],[]))
+
+    def test_selection(self):
+        self.box.execute("buscar_correo","Fondo de prueba")
+        self.assertNotIn("buscar_correo",self.box.menu())
+        self.assertNotIn("leer_adjunto",self.box.menu())
+        msg=self.box.execute("leer_correo","M1")[0]
+        self.assertIn("Aviso",msg["text"])
+        self.assertNotIn("secreto",msg["text"])
+        self.assertNotIn("pixel",msg["text"])
+        self.assertEqual(list(self.box.files),["A1"])
+        self.assertEqual(self.box.execute("leer_adjunto","A1")[0]["text"],"CEDRO")
+        self.assertFalse(self.box.menu())
+
+    def test_unauthorized(self):
+        self.box.execute("buscar_correo","proceso")
+        for q in ["M2","../other","https://example.org","abc"]:
+            with self.assertRaises(ValueError):
+                self.box.execute("leer_correo",q)
+        with self.assertRaises(ValueError):
+            decoded({"data":"Q0VEUk8="},2)
+
+    def test_expired(self):
+        with self.assertRaises(PermissionError):
+            Mailbox("none@example.org",{}).get("")
+
+
+class Auth(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        folder=tempfile.TemporaryDirectory()
+        cls.addClassCleanup(folder.cleanup)
+        cls.root=Path(folder.name)
+        env=patch.dict(os.environ,DEF_DATA_DIR=folder.name,DEF_DATA_KEY=Fernet.generate_key().decode(),
+                       SECRET_KEY=uuid.uuid4().hex*2)
+        env.start()
+        cls.addClassCleanup(env.stop)
+        from main import app
+        cls.c=TestClient(app,base_url="http://127.0.0.1:8010",follow_redirects=False)
+        cls.addClassCleanup(cls.c.close)
+        cls.headers=[]
+        for i in range(2):
+            res=cls.c.post("/api/auth/register",json={"email":f"mail{i}@example.org","nombre":"Piloto",
+                      "role":"ciudadano","password":uuid.uuid4().hex}).raise_for_status()
+            cls.headers.append({"Authorization":"Bearer "+res.json()["access_token"]})
+
+    def test_full_flow(self):
+        from api.routes import gmail
+        h=self.headers[0]
+        self.assertIn(self.c.get("/api/gmail/status").status_code,(401,403))
+        cfg={"installed":{"client_id":"123456-test.apps.googleusercontent.com","client_secret":"test_secret_123456"}}
+        self.c.post("/api/gmail/client",headers=h,files={"file":("local.json",json.dumps(cfg))}).raise_for_status()
+        self.assertNotIn(b"test_secret_123456",(self.root/"workspace.sqlite3").read_bytes())
+        data=self.c.post("/api/gmail/connect",headers=h).raise_for_status().json()
+        url=urlsplit(data["url"])
+        params=parse_qs(url.query)
+        self.assertEqual(url.hostname,"accounts.google.com")
+        self.assertEqual(params["scope"],[gmail.SCOPE])
+        self.assertEqual(params["code_challenge_method"],["S256"])
+        self.assertNotIn("test_secret",data["url"])
+        callback="/api/gmail/callback?code=fake&state="+params["state"][0]
+        self.assertEqual(self.c.get(callback+"x").status_code,400)
+        with patch.object(gmail,"exchange",return_value={"token":"token-local","account":"mail@example.org","expires":time.monotonic()+60}):
+            self.assertEqual(self.c.get(callback).headers["location"],"/caso?gmail=ok")
+        self.assertEqual(self.c.get(callback).status_code,400)
+        self.assertEqual(self.c.get("/api/gmail/status",headers=h).json(),{"configured":True,"account":"mail@example.org"})
+        self.assertEqual(self.c.get("/api/gmail/status",headers=self.headers[1]).json(),{"configured":False,"account":None})
+        self.c.delete("/api/gmail/session",headers=h).raise_for_status()
+        self.assertIsNone(gmail.session("mail0@example.org"))
+
+    def test_reject_extra_permissions(self):
+        from api.routes import gmail
+        with patch.object(gmail.httpx,"Client") as client:
+            res=client.return_value.__enter__.return_value.post.return_value
+            res.raise_for_status.return_value.json.return_value={"scope":gmail.SCOPE+" gmail.modify"}
+            with self.assertRaises(ValueError):
+                gmail.exchange("test","test",{})

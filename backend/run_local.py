@@ -105,7 +105,7 @@ def start():
         if not test and up(PORT):
             try:
                 status=c.get(URL+"/health").json()
-                if status.get("service")=="defiendete-lina-local" and status.get("version")=="04":
+                if status.get("service")=="defiendete-lina-local" and status.get("version")=="05":
                     webbrowser.open(URL+"/caso");return
             except Exception:pass
             raise RuntimeError("8010 ocupado. Cierra solo el backend anterior de Defiéndete y vuelve a abrir INICIAR.")

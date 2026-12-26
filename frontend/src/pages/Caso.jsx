@@ -21,6 +21,10 @@ export default function Caso() {
   const [error,setError] = useState('')
   const [busy,setBusy] = useState(true)
   const [ready,setReady] = useState(false)
+  const [mail,setMail]=useState(null)
+  const [useMail,setUseMail]=useState(false)
+  const [mailBusy,setMailBusy]=useState(false)
+  const [mailError,setMailError]=useState(new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
   const fileInputRef = useRef(null)
   const scroll = useRef(null)
   const active = useRef(null)
@@ -41,6 +45,10 @@ export default function Caso() {
   useEffect(()=>{
     const ctrl=new AbortController()
     active.current=ctrl
+    setMail(null);setUseMail(false)
+    api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
+      if(!ctrl.signal.aborted)setMail(data)
+    }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
     setReady(false); setBusy(true); setTurns([]); setError(''); setDoc(null); setPending(null)
     setDraft(readDraft(location.state?.draftId) || '')
     ;(async()=>{
@@ -60,6 +68,22 @@ export default function Caso() {
     if(!busy && (!(draft||doc)||window.confirm('¿Descartar el borrador sin enviar?')))
       navigate('/caso?actuacion='+encodeURIComponent(id))
   }
+  async function mailAction(action,file) {
+    if(busy||mailBusy)return
+    if(action==='connect' && (draft||doc) && !window.confirm('Al abrir Google se perderá el borrador sin enviar. ¿Continuar?'))return
+    setMailBusy(true);setMailError('');setUseMail(false)
+    try {
+      const body=new FormData()
+      if(file)body.append('file',file)
+      const result=await (await api('gmail/'+action,{method:action==='session'?'DELETE':'POST',...(file?{body}:{})})).json()
+      if(action==='connect') {
+        const url=new URL(result.url)
+        if(url.origin!=='https://accounts.google.com')throw Error('Dirección de Google inesperada.')
+        window.location.assign(url.href)
+      }else setMail(await (await api('gmail/status')).json())
+    }catch(e){setMailError(e.message)}
+    finally{setMailBusy(false)}
+  }
   async function attach(e) {
     const file=e.target.files[0];e.target.value=''
     if(!file||busy)return
@@ -74,7 +98,7 @@ export default function Caso() {
     const text=draft.trim()
     if(!text || busy || !ready || inFlight.current)return
     const signal=active.current.signal
-    inFlight.current=true
+    inFlight.current=true;setUseMail(false)
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
@@ -86,7 +110,7 @@ export default function Caso() {
         id=item.id;created=true;setThread(id);setWorkspace(updated)
       }
       let current={text,document:doc?.text||'',answer:'',request}
-      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,revision:turns.length}),signal})
+      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:useMail,revision:turns.length}),signal})
       await stream(res,e=>{
         current={...current,...e,answer:current.answer+(e.delta||'')}
         if(!signal.aborted)setPending(current)
@@ -134,6 +158,24 @@ export default function Caso() {
         </select>
         {thread && <button className="entry-chip" disabled={busy} onClick={()=>choose('')}>+ Nueva consulta</button>}
       </div>
+      <div className="container-narrow" style={{marginBlock:'8px',fontSize:'0.86rem'}}>
+        {mail && <details open={!!mail.configured || !!mailError}>
+          <summary style={{cursor:'pointer'}}>Gmail · {mail.account||'Conectar en modo solo lectura'}</summary>
+          <div style={{display:'flex',alignItems:'center',gap:12,flexWrap:'wrap',paddingBlock:8}}>
+            {mail.account ? <>
+              <label><input type="checkbox" disabled={busy||mailBusy} checked={useMail} onChange={e=>setUseMail(e.target.checked)}/> Permitir a Lina revisar Gmail solo para este mensaje</label>
+              <button className="entry-chip" type="button" disabled={busy||mailBusy} onClick={()=>mailAction('session')}>Desconectar</button>
+            </> : <>
+              {mail.configured && <button type="button" className="entry-chip" disabled={busy||mailBusy} onClick={()=>mailAction('connect')}>Conectar con Google</button>}
+              <label className="entry-chip" style={{cursor:'pointer'}}>{mail.configured?'Cambiar cliente OAuth':'Seleccionar JSON de escritorio de Google'}
+                <input hidden type="file" accept=".json" disabled={busy||mailBusy} onChange={e=>{const file=e.target.files[0];e.target.value='';if(file)mailAction('client',file)}}/>
+              </label>
+            </>}
+          </div>
+          <small>Google autoriza lectura del buzón. Lina solo busca cuando lo permites. Los extractos consultados se guardan cifrados con la conversación. Desconectar termina el acceso local y conserva el historial.</small>
+        </details>}
+        {mailError && <p role="alert">{mailError}</p>}
+      </div>
       {error && <div className="container-narrow auth-error" role="alert">{error} <button onClick={()=>window.location.reload()}>Recargar</button></div>}
       {entry ? <div className="caso-entry container-narrow animate-fade-up">
         <div className="entry-header">
@@ -159,8 +201,8 @@ export default function Caso() {
               <div className="chat-avatar"><Scale size={12}/></div>
               <div className="chat-text">{t.excluded && <strong role="note">Respuesta anterior con una atribución dudosa. Se excluyó del contexto de Lina.<br/></strong>}
                 {t.answer||'Generando…'}
-                {t.hits?.length ? <details><summary>{t.source} · vigencia sin verificar</summary>
-                {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.source} · {x.text}</p>)}</details> : t.source && <small>{t.source}</small>}
+                {t.hits?.length ? <details><summary>{t.source} · ver fuentes</summary>
+                {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.tipo} · {x.source} · {x.text} {x.partial && <small>Extracto parcial</small>} {x.gmail_id && /^[A-Za-z0-9_-]+$/.test(x.gmail_id) && <a target="_blank" rel="noreferrer" href={'https://mail.google.com/mail/u/0/#all/'+x.gmail_id}>Abrir en Gmail</a>}</p>)}</details> : t.source && <small>{t.source}</small>}
                 {t.windowed&&<small>El modelo recibió una selección del historial.</small>}
               </div>
             </div>
@@ -173,7 +215,7 @@ export default function Caso() {
         <div>{attachment}</div>
       </div>}
       <div className="container-narrow caso-disclaimer">
-        Piloto local · Usa datos ficticios. Orientación preliminar. Sin consultas externas automáticas.
+        Piloto local · Orientación preliminar. Gmail requiere autorización. Sin acceso directo a expedientes judiciales.
         <p>Consulta manual en <a href="https://consultaprocesos.ramajudicial.gov.co/" target="_blank" rel="noreferrer">Rama Judicial</a> o <a href="https://consulta-web.fiscalia.gov.co/" target="_blank" rel="noreferrer">Fiscalía</a>.</p>
       </div>
     </main>

@@ -17,3 +17,7 @@ wheels/
 ESTADO-LINA.txt
 LINA-03-*.jsonl
 LINA-04-*.jsonl
+
+client_secret*.json
+credentials.json
+token.json
