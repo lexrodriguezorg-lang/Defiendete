@@ -2,6 +2,7 @@ import {useEffect,useLayoutEffect,useRef,useState} from 'react'
 import {useNavigate} from 'react-router-dom'
 import {ArrowRight,MessageCircle,X} from 'lucide-react'
 import {startDraft} from './draft'
+import {paired} from '../bridge'
 
 // Solo recordamos si ya se vio la invitación. El relato nunca se guarda aquí.
 const invitationKey='df_invitation_seen'
@@ -31,7 +32,7 @@ export default function ConsultaInicio({value,onChange,closing=false,popup=false
       onKeyDown={e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing&&matchMedia('(pointer:fine)').matches)send(e)}}
     />
     <div>
-      <small>{value.length>=4050? (4500-value.length)+' caracteres disponibles':'Gratis · sin registro'}</small>
+      <small>{value.length>=4050? (4500-value.length)+' caracteres disponibles':paired?'IA conectada · Prueba':!popup&&value?'Ficha gratis · IA por invitación':'Gratis · sin registro'}</small>
       <button type="submit">Empezar <ArrowRight size={18} aria-hidden="true"/></button>
     </div>
   </form>
@@ -136,7 +137,7 @@ export function ChatLauncher({value,onChange,invite,chat,open,isOpen,close}){
         <button className="exit24" type="button" aria-label="Cerrar chat" onClick={()=>chat.current.close()}><X size={21}/></button>
         <div className="tag22"><span/>Orientación inicial</div>
         <h2 id="chat-title">¿Qué te pasó?</h2>
-        <p>Cuéntame con tus palabras qué te preocupa y qué quieres resolver. Puedes omitir nombres y datos personales.</p>
+        <p>{paired?'Cuéntame qué te preocupa y qué quieres resolver. Para esta prueba, omite nombres y datos personales.':'Puedes ordenar tu relato y descargar una ficha gratis. Para conversar con la IA, abre tu invitación de prueba.'}</p>
         {isOpen&&<ConsultaInicio value={value} onChange={onChange} popup/>}
       </div>
     </dialog>
