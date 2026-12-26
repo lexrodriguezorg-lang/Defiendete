@@ -8,14 +8,28 @@ import { stream } from './linaStream'
 import './Caso.css'
 
 export default function Caso() {
-  const { user, logout } = useAuth()
+  const { user, logout, first, clearFirst, claim } = useAuth()
+  const restricted=pilot||user.guest
+  const [gate,setGate]=useState(null)
+  const [signing,setSigning]=useState(false)
+  const [accessError,setAccessError]=useState('')
+  const accessDialog=useRef(null)
+  useEffect(()=>{if(gate)accessDialog.current?.showModal();else accessDialog.current?.close()},[gate])
+  async function enter(e){
+    e.preventDefault()
+    const values=Object.fromEntries(new FormData(e.currentTarget))
+    setSigning(true);setAccessError('')
+    const result=await claim({...values,mode:gate.mode,thread:gate.thread})
+    if(result.ok){setGate(null);navigate('/dashboard/usuario'+(result.thread?'?caso='+encodeURIComponent(result.thread):''),{replace:true})}
+    else {setAccessError(result.error);setSigning(false)}
+  }
   const location = useLocation()
   const navigate = useNavigate()
   const requested = new URLSearchParams(location.search).get('actuacion')
   const [workspace, setWorkspace] = useState(null)
   const [thread,setThread] = useState('')
   const [turns,setTurns] = useState([])
-  const [draft,setDraft] = useState(readDraft(location.state?.draftId) || '')
+  const [draft,setDraft] = useState(readDraft(first||location.state?.draftId) || '')
   const [doc,setDoc] = useState(null)
   const [pending,setPending] = useState(null)
   const [error,setError] = useState('')
@@ -27,7 +41,7 @@ export default function Caso() {
   const useMail=!!mail?.account && !!mail.threads?.includes(caseId)
   const [needsMail,setNeedsMail]=useState(false)
   const [mailBusy,setMailBusy]=useState(false)
-  const [mailError,setMailError]=useState(!pilot && new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
+  const [mailError,setMailError]=useState(!restricted && new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
   const fileInputRef = useRef(null)
   const scroll = useRef(null)
   const active = useRef(null)
@@ -59,16 +73,16 @@ export default function Caso() {
     const newId=new URLSearchParams(location.search).get("nuevo")||""
     setFresh(/^[0-9a-f-]{36}$/.test(newId)?newId:crypto.randomUUID())
     setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null)
-    if(pilot)setMail({})
+    if(restricted)setMail({})
     else api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
     setReady(false); setBusy(true); setTurns([]); setError(''); setDoc(null); setPending(null)
-    setDraft(readDraft(location.state?.draftId) || '')
+    setDraft(readDraft(first||location.state?.draftId) || '')
     ;(async()=>{
       try {
         const w = await (await api('workspace',{signal:ctrl.signal})).json()
-        const id=requested??(readDraft(location.state?.draftId)?'':w.processes.at(-1)?.id||'')
+        const id=user.guest?(w.processes[0]?.id||''):requested??(readDraft(first||location.state?.draftId)?'':w.processes.at(-1)?.id||'')
         const history=id?await read(id,ctrl.signal):{turns:[]}
         if(ctrl.signal.aborted)return
         setWorkspace(w);setThread(id);setTurns(history.turns);setReady(true)
@@ -79,7 +93,7 @@ export default function Caso() {
   },[location.key,user.token])
   useEffect(()=>{ const box=scroll.current; if(box && follow.current) box.scrollTop=box.scrollHeight },[turns,pending])
   useEffect(()=>{
-    if(pilot || !mail || busy || mailBusy)return
+    if(restricted || !mail || busy || mailBusy)return
     const ctrl=new AbortController()
     async function refresh(){
       if(document.hidden)return
@@ -197,18 +211,38 @@ export default function Caso() {
       if(!signal.aborted){setBusy(false);setPending(null)}
     }
   }
+  useEffect(()=>{
+    if(ready&&!busy&&draft&&mail&&(first||location.state?.draftId)&&readDraft(first||location.state?.draftId)&&!inFlight.current){
+      clearFirst();clearDraft()
+      send()
+    }
+  },[first,ready,busy,mail,draft])
   const inputProps={value:draft,onChange:e=>{setNeedsMail(false);setDraft(e.target.value)},maxLength:4500,disabled:busy||mailBusy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
   const locked=busy||!ready||mailBusy||(!mail&&!mailError)
   const gmail=mail?.account
   const mailLabel=useMail?'Gmail automático':gmail?'Activar Gmail':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
   return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
-    {drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
+    {user.guest && <dialog className="access14" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
+      <button type="button" className="ln-close" disabled={signing} onClick={()=>setGate(null)} aria-label="Cerrar"><X/></button>
+      <h2>{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
+      <p>{gate?.thread?'Tu conversación y la ruta inicial quedarán juntas en tu panel. La orientación es gratuita.':'Recupera tus consultas guardadas. La conversación temporal no se añadirá.'}</p>
+      {pilot&&<small>Cuenta temporal hasta apagar el piloto. Usa datos ficticios y una contraseña exclusiva.</small>}
+      <form onSubmit={enter}>
+        {gate?.mode==='register'&&<label>Nombre o alias<input name="nombre" autoComplete="nickname" maxLength={100} required/></label>}
+        <label>Correo {pilot?'de prueba':''}<input type="email" name="email" placeholder={pilot?'alias@example.org':''} required autoComplete="email"/></label>
+        <label>Contraseña<input type="password" name="password" placeholder="Mínimo 10 caracteres" required minLength={10} autoComplete={gate?.mode==='login'?'current-password':'new-password'}/></label>
+        {accessError&&<span role="alert">{accessError}</span>}
+        <button disabled={signing} className="ln-review">{signing?'Abriendo…':gate?.mode==='register'?'Crear cuenta y abrir mi panel':'Abrir mi panel'}</button>
+      </form>
+      {gate?.thread&&<button disabled={signing} onClick={()=>{setAccessError('');setGate({...gate,mode:gate.mode==='login'?'register':'login'})}}>{gate.mode==='login'?'Crear una cuenta':'Ya tengo cuenta'}</button>}
+    </dialog>}
+    {!user.guest && <>{drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
     <aside className={drawer?'ln-open':''}>
       <div className="ln-brand">{pilot?<Logo size={33}/>:<Link to="/"><Logo size={33}/></Link>}
         <button className="ln-mobile" aria-label="Cerrar menú" onClick={()=>setDrawer(false)}><X/></button></div>
       <button className="ln-new" disabled={locked} onClick={()=>choose('')}><SquarePen/>Nueva consulta</button>
-      {!pilot && <Link to="/dashboard/usuario"><FolderOpen/>Mi expediente</Link>}
+      <Link to={"/dashboard/usuario"+(thread?"?caso="+encodeURIComponent(thread):"")}><FolderOpen/>Mi expediente</Link>
       <h2>Consultas recientes</h2>
       <nav aria-label="Consultas recientes">
         {workspace?.processes.slice().reverse().map(p=><button key={p.id} disabled={locked}
@@ -221,14 +255,14 @@ export default function Caso() {
         <button disabled={busy||mailBusy} onClick={()=>{logout();navigate('/registro',{replace:true})}}><LogOut/>Cambiar de persona</button></>}
         <button onClick={logout}>Cerrar sesión</button>
       </footer>
-    </aside>
+    </aside></>}
     <main>
       <header>
-        <button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>
+        {user.guest?<Logo size={30}/>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
         <b>Lina</b><span>Primera atención</span>
-        {pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
+        {user.guest?(!turns.length||turns.at(-1)?.locked)&&<button className="ln-access" onClick={()=>{setAccessError('');setGate({mode:'login',thread:turns.at(-1)?.locked?thread:''})}} disabled={busy||!!(turns.length&&!turns.at(-1)?.locked)}>Ingresar</button>:pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
           <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>}
-        <button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>
+        {!user.guest&&<button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>}
       </header>
       <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
         <div className="ln-column">
@@ -243,10 +277,14 @@ export default function Caso() {
               <div><strong>Lina</strong>
                 {t.excluded && <p className="ln-alert">Esta respuesta se excluyó del contexto por una atribución dudosa.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
-                {t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
+                {t.locked?<section className="ln-route">
+                  <strong>Tu orientación inicial está lista</strong>
+                  <p>Guarda la consulta para ver la estrategia preliminar y revisar el alcance y el costo del apoyo disponible. Sin compromiso de pago.</p>
+                  {i===turns.length-1&&!pending&&<button className="ln-review" disabled={locked} onClick={()=>{setAccessError('');setGate({mode:'register',thread})}}>Ver estrategia y costo</button>}
+                </section>:t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
                   <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
                   <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
-                {t.route && <section className="ln-route">
+                {t.route && !t.locked && <section className="ln-route">
                   <strong>¿Te quedó claro el siguiente paso?</strong>
                   <div>{[true,false].map(v=><button key={String(v)} disabled={locked} aria-pressed={t.evaluation?.useful===v} onClick={()=>evaluate(t,{useful:v})}>{v?'Sí':'Todavía no'}</button>)}</div>
                   {t.evaluation?.useful===false && <small>Puedes seguir conversando aquí y aclarar lo que te falta.</small>}
@@ -286,7 +324,7 @@ export default function Caso() {
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
           <textarea rows={1} placeholder="Escribe a Lina…" aria-label="Mensaje para Lina" {...inputProps}/>
           <div className="ln-tools">
-            {!pilot && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
+            {!restricted && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
             <button className="ln-gmail" data-connected={!!gmail} disabled={locked||!mail} aria-pressed={useMail}
               onClick={()=>toggleAccess()}
@@ -298,7 +336,7 @@ export default function Caso() {
         <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'Lina puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
       </div>
     </main>
-    {!pilot && <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
+    {!restricted && <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
       <button className="ln-close" aria-label="Cerrar" onClick={()=>setSettings(false)}><X/></button>
       <h2 id="ln-settings">Gmail y privacidad</h2>
       {mailError && <p role="alert" className="ln-alert">{mailError}</p>}
@@ -324,7 +362,7 @@ function GmailMark({connected}){
   </svg>
 }
 
-function Reply({text}){
+export function Reply({text}){
   return text.split(/\n+/).map((line,i)=>{
     if(line.startsWith('«'))return <blockquote key={i}>{line}</blockquote>
     const content=line.trim().replace(/^#{1,6}\s+/,'').replace(/^[-*]\s+/,'• ')

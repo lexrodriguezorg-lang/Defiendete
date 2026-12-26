@@ -57,3 +57,7 @@ cmd.exe /d /c "set LINA_PILOTO=1&&D:\Descargas\Lina-Recuperacion-03\INICIAR.cmd"
 ```
 
 Compartir en privado la línea completa que aparece debajo de ENLACE PARA COMPARTIR, incluido #invitar. Cualquier persona que tenga la invitación puede ocupar un cupo. Mantener la consola abierta y el PC despierto. Ctrl+C termina la prueba. El enlace y las claves cambian al reiniciar. INICIAR.cmd sin esa variable conserva el modo personal.
+
+## 14 · 26 de diciembre
+
+Usar INICIAR.cmd sin variable de piloto para el expediente propio. En la cuenta personal, abrir Mis casos e Incorporar expediente para añadir la ficha privada. Nunca incorporarla al piloto por invitación. La versión 14 reutiliza la portada de Defiéndete y reserva el panel de gestión para la cuenta. No se cambió el dominio. Al reiniciar el piloto con el comando del apartado 13 se genera otra invitación. Compartirla completa. La sesión anterior del piloto no es recuperable al cerrarlo.

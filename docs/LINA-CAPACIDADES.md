@@ -66,3 +66,7 @@ Solo PDF con texto, máximo 100 MiB y 1800 páginas por obra. Las páginas sin t
 ## 13 · Experiencia para invitados
 
 Portada propia de Lina con el lema de Defiéndete, orientación gratuita, privacidad y cierre. Reutiliza Caso, historial por pestaña, nuevas consultas, fuentes, próximos pasos, valoración e interés opcional. La consola cuenta consultas que llegaron a la ruta y valoraciones, sin imprimir el texto. Solo casos ficticios. Los mensajes pasan por Cloudflare y el equipo anfitrión puede verlos. No hay contratación, envío a terceros profesionales ni cobros. Los datos temporales se eliminan en el cierre normal. Un cierre forzado puede dejar archivos temporales.
+
+## 14 · Espacio del ciudadano
+
+Mis casos, resumen, estrategia y costo, hechos y fuentes, cronología, tareas y plazos, documentos, reanudación del chat por caso y revisión profesional local. La cronología distingue hechos declarados de constancias registradas y alimenta la ficha de Lina. Los plazos se registran con fuente. No se calculan términos ni se envían notificaciones. El alcance se presenta si Lina selecciona un servicio del catálogo. Sin precio autorizado se informa que la tarifa sigue pendiente. La vista de documentos muestra los vinculados al caso. La importación de organización añade casos sin sustituir el expediente y no transporta originales ni conversaciones.

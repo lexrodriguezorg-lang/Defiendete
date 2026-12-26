@@ -105,6 +105,11 @@ def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
     for item in turns:
         item.pop("research",None)
+        if owner.endswith("@example.invalid") and item.get("route"):
+            text,request=item["text"],item["request"]
+            item.clear()
+            item.update(text=text,request=request,route=True,locked=True)
+            continue
         if any(h.get("gmail_id") for h in (item.get("hits") or [])) and not any(map(direct_mail,item["hits"])):
             item["unverified_mail"]=True
         if misattributed(item.get("answer","")):
@@ -194,6 +199,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if not persona.strip():
                 raise Incomplete
             yield event(progress="Evaluando qué revisar en Gmail…" if mail and mail.explicit else "Preparando respuesta…")
+            if owner.endswith("@example.invalid"):
+                previous=[dict(item,answer="") if item.get("route") else item for item in previous]
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
             last=trace[-1] if trace else {}
             if last.get("tool")=="solicitar_gmail":
@@ -261,7 +268,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         else:
                             answer=mail_answer(frame["message"]["content"],hits)
                         stats["first_visible_ms"]=elapsed()
-                        yield event(delta=answer,progress="")
+                        if not (route and owner.endswith("@example.invalid")):
+                            yield event(delta=answer,progress="")
                     else:
                         pending=answer=""
                         async with c.stream("POST","/api/chat",json=data) as response:
@@ -314,11 +322,14 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=10,route=route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(protocol=10,route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
             stats["result"]="evidence_only" if evidence_only else "ok"
+            if route and owner.endswith("@example.invalid"):
+                yield event(done=True,route=True,locked=True,revision=turn.revision+1,hits=[],progress="")
+                return
             yield event(done=True,route=route,service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
@@ -352,6 +363,8 @@ async def converse(turn:Turn,owner=Depends(citizen)):
     if turn.route and not n:
         raise HTTPException(422,"Cuéntale primero a Lina qué necesitas resolver.")
     mail=None
+    if owner.endswith("@example.invalid") and (turn.gmail or turn.gmail_account or turn.document):
+        raise HTTPException(403,"Consulta inicial solo por texto.")
     if turn.gmail:
         grant=session(owner)
         if not grant or os.getenv("LINA_VALIDATION")=="1":

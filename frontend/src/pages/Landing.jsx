@@ -32,12 +32,13 @@ const useReveal = () => {
 }
 
 /* ── Caja de entrada reutilizable ── */
-const EntryBox = ({ trustText = 'El diagnóstico es gratuito', btnText = 'Analizar mi caso →', style }) => {
+const EntryBox = ({ invitation, trustText = 'El diagnóstico es gratuito', btnText = 'Analizar mi caso →', style }) => {
   const [text, setText] = useState('')
   const navigate = useNavigate()
 
   const send = () => {
     const t = text.trim()
+    if(invitation)return invitation.enter(t)
     if (!t) return
     navigate('/caso', { state: { draftId: startDraft(t) } })
   }
@@ -45,7 +46,7 @@ const EntryBox = ({ trustText = 'El diagnóstico es gratuito', btnText = 'Analiz
   return (
     <div className="entry" style={style}>
       <textarea
-        rows={2}
+        rows={2} maxLength={4500}
         placeholder="Escribe aquí lo que estás viviendo..."
         value={text}
         onChange={(e) => setText(e.target.value)}
@@ -53,14 +54,14 @@ const EntryBox = ({ trustText = 'El diagnóstico es gratuito', btnText = 'Analiz
       />
       <div className="entry-row">
         <span className="entry-trust"><span className="d" />{trustText}</span>
-        <button className="entry-btn" onClick={send}>{btnText}</button>
+        <button className="entry-btn" disabled={invitation && (!invitation.ready||invitation.loading||invitation.joining)} onClick={send}>{invitation?.joining?"Entrando…":btnText}</button>
       </div>
     </div>
   )
 }
 
 /* ── Componente principal ── */
-const Landing = () => {
+const Landing = ({invitation}={}) => {
   useReveal()
 
   /* Refs para la animación de líneas del h1 */
@@ -83,6 +84,7 @@ const Landing = () => {
   const [mainVis,   setMainVis]   = useState(false)
 
   useEffect(() => {
+    if(invitation)return
     const E = 'cubic-bezier(.22,1,.36,1)'
     const anim = (el, css) => { if (el?.current) el.current.style.animation = css }
 
@@ -115,7 +117,7 @@ const Landing = () => {
   return (
     <>
       {/* ── Intro overlay ── */}
-      {!introGone && (
+      {!invitation && !introGone && (
         <div className={`s-intro${introDone ? ' out' : ''}`}>
           <div
             className="iline"
@@ -141,8 +143,9 @@ const Landing = () => {
       )}
 
       {/* ── Contenido principal ── */}
-      <div className={`landing-main${mainVis ? ' revealed' : ''}`}>
+      <div className={`landing-main${mainVis||invitation ? ' revealed' : ''}`}>
 
+        {invitation && <header className="w pilot-nav"><img src={logoSrc} alt="Defiéndete"/><a href="#metodo">Cómo funciona</a><a href="#privacidad">Privacidad</a></header>}
         {/* ─── HERO ─── */}
         <section className="hero">
           <div className="glow" aria-hidden="true" />
@@ -154,23 +157,23 @@ const Landing = () => {
             </div>
 
             <h1>
-              <span className="ln"><span ref={ln1Ref}>En Colombia, tener</span></span>
-              <span className="ln"><span ref={ln2Ref}>la razón no basta.</span></span>
-              <span className="ln"><span ref={ln3Ref} className="it">Hay que saber defenderla.</span></span>
+              <span className="hero-line"><span ref={ln1Ref}>En Colombia, tener</span></span>
+              <span className="hero-line"><span ref={ln2Ref}>la razón no basta.</span></span>
+              <span className="hero-line"><span ref={ln3Ref} className="it">Hay que saber defenderla.</span></span>
             </h1>
 
             <p className="hero-sub" ref={hsubRef}>
-              Cuéntame qué te pasó. Sin tecnicismos, sin miedo. Voy a leer tu caso,
-              entender tu situación y decirte exactamente qué puedes hacer y cómo.
+              Cuéntale a Lina qué te pasó. La asistente de IA de Defiéndete te ayuda a ordenar los hechos, aclarar dudas y entender tus próximos pasos.
             </p>
 
             <div ref={hentryRef} style={{ opacity: 0 }}>
-              <EntryBox />
+              <EntryBox invitation={invitation} trustText="Primera orientación gratuita" btnText="Conversar con Lina →"/>
+              {invitation && <div className="pilot-note">{invitation.notice||(!invitation.ready?"Abre la invitación completa, incluida la parte después de #.":"Piloto por invitación · Solo casos ficticios, sin datos personales.")}</div>}
             </div>
 
-            <Link className="bifur" ref={hbifurRef} to="/abogados">
+            {!invitation && <Link className="bifur" ref={hbifurRef} to="/abogados">
               ¿Eres abogado? Conoce el modelo →
-            </Link>
+            </Link>}
 
             {/* Artifact: transformación */}
             <div className="artifact" ref={hartRef} style={{ opacity: 0 }}>
@@ -186,10 +189,10 @@ const Landing = () => {
                 <div className="t-card after" ref={tc2Ref}>
                   <div className="tl">Lo que recibes</div>
                   <div className="t-out">
-                    <div className="oi"><span className="k">Rama</span>Derecho laboral · despido sin justa causa</div>
-                    <div className="oi"><span className="k">Norma</span>Art. 64 CST + estabilidad reforzada</div>
-                    <div className="oi"><span className="k">Urgencia</span>Alta · plazos corriendo</div>
-                    <div className="oi"><span className="k">Éxito</span>Probabilidad alta</div>
+                    <div className="oi"><span className="k">Rama</span>Laboral · terminación del contrato</div>
+                    <div className="oi"><span className="k">Por aclarar</span>¿Cómo te avisaron?</div>
+                    <div className="oi"><span className="k">Soportes</span>Contrato y pagos</div>
+                    <div className="oi"><span className="k">Objetivo</span>Revisar lo pendiente</div>
                   </div>
                 </div>
               </div>
@@ -199,17 +202,15 @@ const Landing = () => {
         </section>
 
         {/* ─── MÉTODO ─── */}
-        <section className="sec-method">
+        <section id="metodo" className="sec-method">
           <div className="w">
             <div className="s-meta rv"><span className="ac">(02)</span><span>El método</span></div>
             <h2 className="rv">
-              No hay una respuesta automática esperándote.{' '}
-              <span className="it">Hay un análisis de tu caso.</span>
+              Primero, tu historia.{' '}
+              <span className="it">Después, una ruta.</span>
             </h2>
             <p className="method-desc rv">
-              Cuando describes lo que pasó, el sistema cruza tu situación contra el cuerpo real
-              del derecho colombiano y construye una estrategia verificada, ajustada a los hechos
-              exactos de tu caso.
+              Empieza sin registrarte. Cuando quieras ver tu estrategia preliminar y el alcance del servicio, crea tu cuenta o inicia sesión para conservar la conversación en tu panel.
             </p>
             <div className="pquote rv">
               <p>
@@ -221,22 +222,22 @@ const Landing = () => {
               <div className="tp">
                 <span className="tpn">01</span>
                 <div>
-                  <h3>Corpus legal verificado</h3>
-                  <p><span className="hi">1.683+ normas indexadas.</span> Cada referencia se cruza con su fuente. Nada inventado.</p>
+                  <h3>Fuentes jurídicas</h3>
+                  <p>Lina puede consultar la biblioteca jurídica y mostrar los fragmentos utilizados. Verifica su vigencia.</p>
                 </div>
               </div>
               <div className="tp">
                 <span className="tpn">02</span>
                 <div>
                   <h3>Análisis de posición</h3>
-                  <p>Mide la <span className="hi">fortaleza real de tu caso</span>, la urgencia y tu probabilidad de éxito — gratis.</p>
+                  <p>Distingue lo que sabes, los documentos que tienes y lo que falta confirmar.</p>
                 </div>
               </div>
               <div className="tp">
                 <span className="tpn">03</span>
                 <div>
                   <h3>Estrategia accionable</h3>
-                  <p>El artículo exacto, el documento <span className="hi">listo para radicar</span> y el paso a paso.</p>
+                  <p>Organiza tareas y documentos. Solo se mostrará un precio si existe una tarifa autorizada.</p>
                 </div>
               </div>
             </div>
@@ -244,7 +245,7 @@ const Landing = () => {
         </section>
 
         {/* ─── ABOGADOS ─── */}
-        <section className="lawyers">
+        <section id="abogados" className="lawyers">
           <div className="w l-in">
             <div className="l-tag rv">Para abogados</div>
             <h2 className="l-head rv">
@@ -255,13 +256,13 @@ const Landing = () => {
               es irreemplazable: en la estrategia y en la defensa.
             </p>
             <div className="l-checks rv">
-              <div className="l-check"><span className="c">—</span><p><span className="hi">Expediente completo</span> con análisis y referencias verificadas al llegar.</p></div>
+              <div className="l-check"><span className="c">—</span><p><span className="hi">Contexto del caso</span> con referencias para revisar.</p></div>
               <div className="l-check"><span className="c">—</span><p>El cliente llega sabiendo <span className="hi">qué tiene</span> y por qué te necesita.</p></div>
-              <div className="l-check"><span className="c">—</span><p><span className="hi">Documentos base redactados</span>, listos para radicar.</p></div>
+              <div className="l-check"><span className="c">—</span><p><span className="hi">Documentos base</span> para revisión profesional.</p></div>
             </div>
-            <Link className="cta-solid rv" to="/abogados">
+            {!invitation && <Link className="cta-solid rv" to="/abogados">
               Conoce el modelo para abogados →
-            </Link>
+            </Link>}
           </div>
         </section>
 
@@ -273,7 +274,7 @@ const Landing = () => {
               <span className="it">Tú ya no eres uno.</span>
             </h2>
             <div className="c-entry rv">
-              <EntryBox
+              <EntryBox invitation={invitation}
                 trustText="Gratis · sin registro"
                 btnText="Empezar →"
                 style={{ opacity: 1 }}
@@ -283,7 +284,8 @@ const Landing = () => {
         </section>
 
         {/* ─── FOOTER ─── */}
-        <footer className="site-footer">
+        <footer className="site-footer" id="privacidad">
+          {invitation && <p className="w pilot-note">Los mensajes pasan por Cloudflare y el equipo del organizador, que podría verlos. Usa un alias y una clave solo para esta prueba. Las cuentas y consultas del piloto duran hasta que se apaga el servidor. Sin Gmail, archivos ni cobros. La orientación puede contener errores.</p>}
           <div className="w">
             <div className="foot">
               <img src={logoSrc} alt="Defiéndete" />

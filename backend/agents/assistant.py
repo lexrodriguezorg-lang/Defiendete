@@ -47,7 +47,7 @@ def excerpt(text, limit):
 
 def claims(process):
     return {k:str(process[k])[:600] for k in (
-        "authority","reference","role","relation","evidence","verification","summary","sources","pending")
+        "authority","reference","role","relation","evidence","verification","summary","sources","pending","events")
         if process.get(k) and process[k] not in ("Por confirmar","Por verificar")}
 
 

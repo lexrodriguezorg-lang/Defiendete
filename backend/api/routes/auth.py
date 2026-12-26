@@ -8,7 +8,8 @@ GET  /api/auth/me         — devuelve el usuario de la sesión activa
 from datetime import datetime, timedelta, timezone
 from typing import Optional
 
-from fastapi import APIRouter, HTTPException, Depends, status
+from api.routes import consulta
+from fastapi import Request, APIRouter, HTTPException, Depends, status
 from fastapi.security import HTTPBearer, HTTPAuthorizationCredentials
 from pydantic import BaseModel, EmailStr
 import bcrypt
@@ -49,6 +50,7 @@ class UserOut(BaseModel):
     email: str
     role: str
     tp: Optional[str] = None
+    guest: bool = False
 
 
 class TokenResponse(BaseModel):
@@ -84,7 +86,12 @@ def decode_token(token: str) -> dict:
 
 
 # ── Dependencia: usuario actual ───────────────────────────────────────────────
-async def get_current_user(credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+async def get_current_user(request: Request, credentials: HTTPAuthorizationCredentials = Depends(bearer)):
+    visit=consulta.current(request)
+    if visit:
+        if request.url.path not in ("/api/auth/me","/api/workspace","/api/chat/lina"):
+            raise HTTPException(403,"Acceso reservado a cuentas.")
+        return visit
     try:
         payload = decode_token(credentials.credentials)
         email: str = payload.get("sub")
@@ -173,4 +180,8 @@ async def me(current_user: dict = Depends(get_current_user)):
         email=current_user["email"],
         role=current_user["role"],
         tp=current_user.get("tp"),
+        guest=current_user.get("guest",False),
     )
+
+router.post("/visita")(consulta.local_visit)
+router.post("/continuar")(consulta.local_access)

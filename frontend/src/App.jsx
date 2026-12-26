@@ -32,10 +32,21 @@ const DashboardRedirect = () => {
   return <Navigate to={user?.role === 'abogado' ? '/dashboard/abogado' : '/dashboard/usuario'} replace />
 }
 
+function InitialChat(){
+  const {user,loading,visit,notice}=useAuth()
+  useEffect(()=>{if(!loading&&!user)visit()},[loading,!!user])
+  if(!user)return <p role="status">{notice||"Abriendo la consulta…"}</p>
+  return user.role==="ciudadano"?<Caso/>:<Navigate to="/dashboard/abogado" replace/>
+}
+function CitizenPanel(){
+  const {user}=useAuth()
+  return user?.guest?<Navigate to="/caso" replace/>:<DashboardUsuario/>
+}
+
 const App = () => {
   return (
-    <AuthProvider>
-      <BrowserRouter>
+    <BrowserRouter>
+      <AuthProvider>
         <ScrollToTop />
         <Routes>
 
@@ -57,7 +68,7 @@ const App = () => {
           />
 
           {/* ── Funnel — usa su propio layout ── */}
-          <Route path="/caso" element={<PrivateRoute role="ciudadano"><Caso /></PrivateRoute>} />
+          <Route path="/caso" element={<InitialChat/>} />
 
           {/* ── Auth ── */}
           <Route path="/login"    element={<GuestRoute><Login /></GuestRoute>} />
@@ -69,7 +80,7 @@ const App = () => {
             path="/dashboard/usuario"
             element={
               <PrivateRoute role="ciudadano">
-                <DashboardUsuario />
+                <CitizenPanel/>
               </PrivateRoute>
             }
           />
@@ -77,7 +88,7 @@ const App = () => {
             path="/dashboard/abogado"
             element={
               <PrivateRoute role="abogado">
-                <DashboardUsuario />
+                <CitizenPanel/>
               </PrivateRoute>
             }
           />
@@ -86,8 +97,8 @@ const App = () => {
           <Route path="*" element={<Navigate to="/" replace />} />
 
         </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+      </AuthProvider>
+    </BrowserRouter>
   )
 }
 

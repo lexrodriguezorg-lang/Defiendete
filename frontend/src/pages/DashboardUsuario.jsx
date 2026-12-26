@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useSearchParams } from "react-router-dom";
 import {
   FolderOpen,
   FileText,
@@ -10,7 +10,8 @@ import {
   ShieldCheck,
   LogOut,
 } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
+import Seguimiento from "./Seguimiento";
+import { useAuth,pilot } from "../context/AuthContext";
 import Logo from "../components/ui/Logo";
 import "./Expediente.css";
 
@@ -44,14 +45,22 @@ export default function DashboardUsuario() {
   const [owners, setOwners] = useState([]);
   const [owner, setOwner] = useState("");
   const [data, setData] = useState(empty);
-  const [selected, setSelected] = useState("");
-  const [tab, setTab] = useState("resumen");
+  const [params,setParams]=useSearchParams()
+  const initial = params.get("caso")
+  const [selected, setSelected] = useState(initial||"");
+  const view=params.get("vista")
+  const allowed=["inicio","casos","estrategia","resumen","cronologia","tramites","pruebas",...(!pilot?["revision"]:[])]
+  const [tab, setTab] = useState(lawyer?"resumen":allowed.includes(view)?view:initial?"estrategia":"inicio");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const process =
     data.processes.find((p) => p.id === selected) || data.processes[0];
+  useEffect(()=>{
+    if(!lawyer&&!loading&&process&&(!pilot||tab!=="revision"))
+      setParams({caso:process.id,vista:tab},{replace:true})
+  },[process?.id,tab,loading,lawyer])
   const api = async (path = "", options = {}) => {
     const response = await fetch(`/api/workspace${path}`, {
       ...options,
@@ -156,7 +165,7 @@ export default function DashboardUsuario() {
         actions: [],
       };
       await save({ ...data, processes: [...data.processes, item] });
-      setSelected(item.id);
+      setSelected(item.id);setTab("inicio");
     });
     event.currentTarget.reset();
   };
@@ -169,14 +178,10 @@ export default function DashboardUsuario() {
         throw new Error(
           "El archivo debe contener un expediente exportado por Defiéndete.",
         );
-      if (
-        data.processes.length &&
-        !window.confirm(
-          "La importación reemplazará la organización actual. Se conservará la versión anterior en el servidor.",
-        )
-      )
-        return;
-      await save(incoming);
+      if(!incoming.processes.length || incoming.processes.some(row=>data.processes.some(old=>old.id===row.id)))
+        throw Error("No hay casos nuevos o uno ya está incorporado.")
+      await save({...data,processes:[...data.processes,...incoming.processes]})
+      setSelected(incoming.processes[0].id);setTab("inicio")
     });
     event.target.value = "";
   };
@@ -210,6 +215,415 @@ export default function DashboardUsuario() {
       .filter((a) => ["preparar", "listo"].includes(a.status))
       .map((a) => ({ ...a, process: p })),
   );
+  const linked=data.files.filter(f=>process?.sources.some(s=>s.startsWith("Archivo "+f.id+" ")))
+  const detail=process&&<div key={process.id}>
+                {tab === "resumen" && (
+                  <div className="exp-summary">
+                    <p className="exp-story">
+                      {process.summary ||
+                        "Registra el contexto y el objetivo de esta actuación."}
+                    </p>
+                    <p>Relación declarada con otra actuación · {process.relation || 'Por establecer'}</p>
+                    {process.evidence && <p>Soporte indicado por ti · {process.evidence}</p>}
+                    <div className="exp-columns">
+                      <div>
+                        <h3>Fuentes registradas</h3>
+                        {process.sources.map((s, i) => (
+                          <p key={i} className="exp-line">
+                            <FileText size={15} />
+                            {s}
+                          </p>
+                        ))}
+                        {!process.sources.length && (
+                          <p>Pendiente de aportar fuentes.</p>
+                        )}
+                      </div>
+                      <div>
+                        <h3>Falta establecer</h3>
+                        {process.pending.map((s, i) => (
+                          <p key={i} className="exp-question">
+                            {s}
+                          </p>
+                        ))}
+                        {!process.pending.length && (
+                          <p>Sin pendientes registrados.</p>
+                        )}
+                      </div>
+                    </div>
+                    {!lawyer && (
+                      <details>
+                        <summary>Actualizar contexto y verificación</summary>
+                        <form
+                          key={process.id + data.revision}
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            run(() =>
+                              editProcess({
+                                title:f.get("title"),
+                                authority: f.get("authority"),
+                                reference: f.get("reference"),
+                                role: f.get("role"),
+                                verification: f.get("verification"),
+                                relation: f.get("relation"),
+                                evidence: f.get("evidence"),
+                                summary: f.get("summary"),
+                                sources: f
+                                  .get("sources")
+                                  .split("\n")
+                                  .filter(Boolean),
+                                pending: f
+                                  .get("pending")
+                                  .split("\n")
+                                  .filter(Boolean),
+                              }),
+                            );
+                          }}
+                          className="exp-form"
+                        >
+                          <label>Nombre del caso<input name="title" defaultValue={process.title} required maxLength={200}/></label>
+                          {[
+                            "authority",
+                            "reference",
+                            "role",
+                            "verification",
+                          ].map((key, i) => (
+                            <label key={key}>
+                              {
+                                [
+                                  "Autoridad",
+                                  "Radicado o referencia",
+                                  "Calidad procesal",
+                                  "Estado indicado por ti",
+                                ][i]
+                              }
+                              <input
+                                name={key}
+                                defaultValue={process[key]}
+                                required={key === "verification"}
+                              />
+                            </label>
+                          ))}
+                          <label>
+                            Posible relación con otra actuación
+                            <input name="relation" maxLength={600} defaultValue={process.relation} placeholder="Deja vacío si está por establecer" />
+                          </label>
+                          <label>
+                            Soporte del vínculo, documento y fecha
+                            <input name="evidence" maxLength={500} defaultValue={process.evidence} />
+                          </label>
+                          <label>
+                            Contexto
+                            <textarea
+                              name="summary"
+                              defaultValue={process.summary}
+                              rows={5}
+                            />
+                          </label>
+                          <label>
+                            Fuentes, una por línea
+                            <textarea
+                              name="sources"
+                              defaultValue={process.sources.join("\n")}
+                            />
+                          </label>
+                          <label>
+                            Preguntas pendientes, una por línea
+                            <textarea
+                              name="pending"
+                              defaultValue={process.pending.join("\n")}
+                            />
+                          </label>
+                          <button disabled={busy}>Guardar contexto</button>
+                        </form>
+                      </details>
+                    )}
+                  </div>
+                )}
+                {tab === "pruebas" && (
+                  <div className="exp-pane">
+                    <h3>Documentos del caso</h3>
+                    {process.sources.map((s,i)=><p key={i}>{s}</p>)}
+                    {pilot?<p>El piloto solo admite referencias escritas. Puedes anotarlas en Hechos y fuentes.</p>:<>
+                    {!lawyer && (
+                      <label className="exp-button">
+                        <Upload size={16} /> Conservar original
+                        <input
+                          type="file"
+                          onChange={upload}
+                          disabled={busy}
+                          hidden
+                        />
+                      </label>
+                    )}
+                    <p className="exp-hint">
+                      Cada archivo conserva fecha de incorporación y huella de
+                      integridad. La descarga incluye el original. La
+                      exportación de organización contiene su índice.
+                    </p>
+                    {linked.map((f) => (
+                      <button
+                        className="exp-file"
+                        key={f.id}
+                        onClick={() => openFile(f)}
+                        disabled={busy}
+                      >
+                        <FileText />
+                        <span>
+                          <strong>{f.name}</strong>
+                          <small>
+                            {Math.ceil(f.size / 1024)} KB ·{" "}
+                            {new Date(f.created).toLocaleDateString("es-CO")} ·
+                            SHA-256 {f.sha256.slice(0, 16)}…
+                          </small>
+                        </span>
+                        <Download size={16} />
+                      </button>
+                    ))}
+                    {!linked.length && (
+                      <p>Sin originales vinculados a este caso.</p>
+                    )}
+                    {!lawyer&&data.files.some(f=>!linked.includes(f))&&<details><summary>Vincular otro archivo de mi cuenta</summary>{data.files.filter(f=>!linked.includes(f)).map(f=><button key={f.id} disabled={busy} onClick={()=>run(()=>editProcess({sources:[...process.sources,"Archivo "+f.id+" · "+f.name]}))}>{f.name}</button>)}</details>}
+                    </>}
+                  </div>
+                )}
+                {tab === "tramites" && (
+                  <div className="exp-pane">
+                    {process.actions.map((a) => (
+                      <article className="exp-action" key={a.id}>
+                        <div>
+                          <small>{a.actor}</small>
+                          <h3>{a.title}</h3>
+                          <span className="exp-badge">
+                            {statuses[a.status]}
+                          </span>
+                        </div>
+                        {a.deadline && (
+                          <p>
+                            Fecha registrada {a.deadline} · Fuente{" "}
+                            {a.deadline_source}
+                          </p>
+                        )}
+                        {!lawyer && (
+                          <form
+                            onSubmit={(e) => {
+                              e.preventDefault();
+                              const f = new FormData(e.currentTarget);
+                              const changed = {
+                                ...a,
+                                status: f.get("status"),
+                                receipt: f.get("receipt"),
+                                submitted_at: f.get("submitted_at"),
+                              };
+                              run(() =>
+                                editProcess({
+                                  actions: process.actions.map((item) =>
+                                    item.id === a.id ? changed : item,
+                                  ),
+                                }),
+                              );
+                            }}
+                          >
+                            <label>
+                              Estado
+                              <select name="status" defaultValue={a.status}>
+                                {Object.entries(statuses).filter(([k])=>!pilot||["preparar","listo"].includes(k)).map(
+                                  ([key, label]) => (
+                                    <option key={key} value={key}>
+                                      {label}
+                                    </option>
+                                  ),
+                                )}
+                              </select>
+                            </label>
+                            <label>
+                              Constancia
+                              <select name="receipt" defaultValue={a.receipt}>
+                                <option value="">Seleccionar archivo</option>
+                                {linked.map((f) => (
+                                  <option key={f.id} value={f.id}>
+                                    {f.name}
+                                  </option>
+                                ))}
+                              </select>
+                            </label>
+                            <label>
+                              Fecha de radicación
+                              <input
+                                type="date"
+                                name="submitted_at"
+                                defaultValue={a.submitted_at}
+                              />
+                            </label>
+                            <label>Fecha límite<input type="date" name="deadline" defaultValue={a.deadline}/></label>
+                            <label>Fuente de la fecha<input name="deadline_source" defaultValue={a.deadline_source}/></label>
+                            <button disabled={busy}>Guardar estado</button>
+                          </form>
+                        )}
+                      </article>
+                    ))}
+                    {!lawyer && (
+                      <form
+                        className="exp-inline"
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          run(() =>
+                            editProcess({
+                              actions: [
+                                ...process.actions,
+                                {
+                                  id: uid(),
+                                  title: f.get("title"),
+                                  actor: f.get("actor"),
+                                  status: "preparar",
+                                  receipt: "",
+                                  submitted_at: "",
+                                  deadline: "",
+                                  deadline_source: "",
+                                },
+                              ],
+                            }),
+                          );
+                          e.currentTarget.reset();
+                        }}
+                      >
+                        <input
+                          name="title"
+                          placeholder="Siguiente trámite"
+                          required
+                          aria-label="Siguiente trámite"
+                        />
+                        <select name="actor" aria-label="Responsable">
+                          <option>Ciudadano</option>
+                          <option>Abogado</option>
+                          <option>Autoridad</option>
+                        </select>
+                        <button disabled={busy}>Añadir trámite</button>
+                      </form>
+                    )}
+                  </div>
+                )}
+                {tab === "revision" && (
+                  <div className="exp-pane">
+                    <h3>Entrega y observaciones</h3>
+                    <p>
+                      El profesional asignado accede al expediente y sus
+                      archivos. Cada observación conserva autor y fecha.
+                    </p>
+                    {!lawyer && (
+                      <>
+                        <form
+                          className="exp-inline"
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            run(async () => {
+                              await api("/grants", {
+                                method: "POST",
+                                body: JSON.stringify({ email: f.get("email") }),
+                              });
+                              await refresh();
+                            });
+                          }}
+                        >
+                          <input
+                            type="email"
+                            name="email"
+                            required
+                            placeholder="Correo del abogado verificado"
+                            aria-label="Correo del abogado"
+                          />
+                          <button disabled={busy}>
+                            <ShieldCheck size={16} /> Autorizar acceso
+                          </button>
+                        </form>
+                        {data.lawyers.map((email) => (
+                          <p key={email}>
+                            {email}{" "}
+                            <button
+                              disabled={busy}
+                              onClick={() =>
+                                run(async () => {
+                                  await api(
+                                    `/grants/${encodeURIComponent(email)}`,
+                                    { method: "DELETE" },
+                                  );
+                                  await refresh();
+                                })
+                              }
+                            >
+                              Revocar acceso
+                            </button>
+                          </p>
+                        ))}
+                      </>
+                    )}
+                    {data.reviews
+                      .filter((r) => r.process_id === process.id)
+                      .map((r) => (
+                        <article className="exp-review" key={r.id}>
+                          <small>
+                            {r.actor} ·{" "}
+                            {new Date(r.created).toLocaleString("es-CO")} ·{" "}
+                            {r.decision}
+                          </small>
+                          <p>{r.text}</p>
+                        </article>
+                      ))}
+                    <form
+                      className="exp-form"
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        const f = new FormData(e.currentTarget);
+                        run(async () => {
+                          await api("/reviews", {
+                            method: "POST",
+                            body: JSON.stringify({
+                              owner: data.owner,
+                              process_id: process.id,
+                              text: f.get("text"),
+                              decision: f.get("decision"),
+                            }),
+                          });
+                          await refresh();
+                        });
+                        e.currentTarget.reset();
+                      }}
+                    >
+                      <label>
+                        Observación o decisión
+                        <textarea name="text" required minLength={5} />
+                      </label>
+                      <select name="decision" aria-label="Tipo de observación">
+                        <option value="observacion">
+                          Registrar observación
+                        </option>
+                        {!lawyer && (
+                          <>
+                            <option value="aceptar">Aceptar ajuste</option>
+                            <option value="pedir_aclaracion">
+                              Pedir aclaración
+                            </option>
+                          </>
+                        )}
+                      </select>
+                      <button disabled={busy}>Guardar revisión</button>
+                    </form>
+                  </div>
+                )}
+
+  </div>
+  if(!lawyer)return <div className="exp-app citizen14">
+    {error&&<div role="alert" className="dd-toast">{error}<button onClick={()=>run(refresh)}>Recargar</button></div>}
+    {notice&&<button className="dd-toast" onClick={()=>setNotice("")}>{notice} ×</button>}
+    {loading?<p>Cargando expediente…</p>:<Seguimiento data={data} item={process} select={setSelected} tab={tab}
+      go={t=>{setTab(t);setNotice("");window.scrollTo(0,0)}} busy={busy} run={run} edit={editProcess}
+      uploadCase={importFile} addProcess={addProcess}
+      exportCase={()=>download(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"expediente-privado.json")}>
+      {detail}
+    </Seguimiento>}
+  </div>
   return (
     <div className="exp-app">
       <aside className="exp-sidebar">
@@ -399,393 +813,7 @@ export default function DashboardUsuario() {
                     </button>
                   ))}
                 </nav>
-                {tab === "resumen" && (
-                  <div className="exp-summary">
-                    <p className="exp-story">
-                      {process.summary ||
-                        "Registra el contexto y el objetivo de esta actuación."}
-                    </p>
-                    <p>Relación declarada con otra actuación · {process.relation || 'Por establecer'}</p>
-                    {process.evidence && <p>Soporte indicado por ti · {process.evidence}</p>}
-                    <div className="exp-columns">
-                      <div>
-                        <h3>Fuentes registradas</h3>
-                        {process.sources.map((s, i) => (
-                          <p key={i} className="exp-line">
-                            <FileText size={15} />
-                            {s}
-                          </p>
-                        ))}
-                        {!process.sources.length && (
-                          <p>Pendiente de aportar fuentes.</p>
-                        )}
-                      </div>
-                      <div>
-                        <h3>Falta establecer</h3>
-                        {process.pending.map((s, i) => (
-                          <p key={i} className="exp-question">
-                            {s}
-                          </p>
-                        ))}
-                        {!process.pending.length && (
-                          <p>Sin pendientes registrados.</p>
-                        )}
-                      </div>
-                    </div>
-                    {!lawyer && (
-                      <details>
-                        <summary>Actualizar contexto y verificación</summary>
-                        <form
-                          key={process.id + data.revision}
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const f = new FormData(e.currentTarget);
-                            run(() =>
-                              editProcess({
-                                authority: f.get("authority"),
-                                reference: f.get("reference"),
-                                role: f.get("role"),
-                                verification: f.get("verification"),
-                                relation: f.get("relation"),
-                                evidence: f.get("evidence"),
-                                summary: f.get("summary"),
-                                sources: f
-                                  .get("sources")
-                                  .split("\n")
-                                  .filter(Boolean),
-                                pending: f
-                                  .get("pending")
-                                  .split("\n")
-                                  .filter(Boolean),
-                              }),
-                            );
-                          }}
-                          className="exp-form"
-                        >
-                          {[
-                            "authority",
-                            "reference",
-                            "role",
-                            "verification",
-                          ].map((key, i) => (
-                            <label key={key}>
-                              {
-                                [
-                                  "Autoridad",
-                                  "Radicado o referencia",
-                                  "Calidad procesal",
-                                  "Estado indicado por ti",
-                                ][i]
-                              }
-                              <input
-                                name={key}
-                                defaultValue={process[key]}
-                                required={key === "verification"}
-                              />
-                            </label>
-                          ))}
-                          <label>
-                            Posible relación con otra actuación
-                            <input name="relation" maxLength={600} defaultValue={process.relation} placeholder="Deja vacío si está por establecer" />
-                          </label>
-                          <label>
-                            Soporte del vínculo, documento y fecha
-                            <input name="evidence" maxLength={500} defaultValue={process.evidence} />
-                          </label>
-                          <label>
-                            Contexto
-                            <textarea
-                              name="summary"
-                              defaultValue={process.summary}
-                              rows={5}
-                            />
-                          </label>
-                          <label>
-                            Fuentes, una por línea
-                            <textarea
-                              name="sources"
-                              defaultValue={process.sources.join("\n")}
-                            />
-                          </label>
-                          <label>
-                            Preguntas pendientes, una por línea
-                            <textarea
-                              name="pending"
-                              defaultValue={process.pending.join("\n")}
-                            />
-                          </label>
-                          <button disabled={busy}>Guardar contexto</button>
-                        </form>
-                      </details>
-                    )}
-                  </div>
-                )}
-                {tab === "pruebas" && (
-                  <div className="exp-pane">
-                    <h3>Archivos del expediente</h3>
-                    {!lawyer && (
-                      <label className="exp-button">
-                        <Upload size={16} /> Conservar original
-                        <input
-                          type="file"
-                          onChange={upload}
-                          disabled={busy}
-                          hidden
-                        />
-                      </label>
-                    )}
-                    <p className="exp-hint">
-                      Cada archivo conserva fecha de incorporación y huella de
-                      integridad. La descarga incluye el original. La
-                      exportación de organización contiene su índice.
-                    </p>
-                    {data.files.map((f) => (
-                      <button
-                        className="exp-file"
-                        key={f.id}
-                        onClick={() => openFile(f)}
-                        disabled={busy}
-                      >
-                        <FileText />
-                        <span>
-                          <strong>{f.name}</strong>
-                          <small>
-                            {Math.ceil(f.size / 1024)} KB ·{" "}
-                            {new Date(f.created).toLocaleDateString("es-CO")} ·
-                            SHA-256 {f.sha256.slice(0, 16)}…
-                          </small>
-                        </span>
-                        <Download size={16} />
-                      </button>
-                    ))}
-                    {!data.files.length && (
-                      <p>Aún no se han cargado archivos originales.</p>
-                    )}
-                  </div>
-                )}
-                {tab === "tramites" && (
-                  <div className="exp-pane">
-                    {process.actions.map((a) => (
-                      <article className="exp-action" key={a.id}>
-                        <div>
-                          <small>{a.actor}</small>
-                          <h3>{a.title}</h3>
-                          <span className="exp-badge">
-                            {statuses[a.status]}
-                          </span>
-                        </div>
-                        {a.deadline && (
-                          <p>
-                            Fecha registrada {a.deadline} · Fuente{" "}
-                            {a.deadline_source}
-                          </p>
-                        )}
-                        {!lawyer && (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const f = new FormData(e.currentTarget);
-                              const changed = {
-                                ...a,
-                                status: f.get("status"),
-                                receipt: f.get("receipt"),
-                                submitted_at: f.get("submitted_at"),
-                              };
-                              run(() =>
-                                editProcess({
-                                  actions: process.actions.map((item) =>
-                                    item.id === a.id ? changed : item,
-                                  ),
-                                }),
-                              );
-                            }}
-                          >
-                            <label>
-                              Estado
-                              <select name="status" defaultValue={a.status}>
-                                {Object.entries(statuses).map(
-                                  ([key, label]) => (
-                                    <option key={key} value={key}>
-                                      {label}
-                                    </option>
-                                  ),
-                                )}
-                              </select>
-                            </label>
-                            <label>
-                              Constancia
-                              <select name="receipt" defaultValue={a.receipt}>
-                                <option value="">Seleccionar archivo</option>
-                                {data.files.map((f) => (
-                                  <option key={f.id} value={f.id}>
-                                    {f.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Fecha de radicación
-                              <input
-                                type="date"
-                                name="submitted_at"
-                                defaultValue={a.submitted_at}
-                              />
-                            </label>
-                            <button disabled={busy}>Guardar estado</button>
-                          </form>
-                        )}
-                      </article>
-                    ))}
-                    {!lawyer && (
-                      <form
-                        className="exp-inline"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          run(() =>
-                            editProcess({
-                              actions: [
-                                ...process.actions,
-                                {
-                                  id: uid(),
-                                  title: f.get("title"),
-                                  actor: f.get("actor"),
-                                  status: "preparar",
-                                  receipt: "",
-                                  submitted_at: "",
-                                  deadline: "",
-                                  deadline_source: "",
-                                },
-                              ],
-                            }),
-                          );
-                          e.currentTarget.reset();
-                        }}
-                      >
-                        <input
-                          name="title"
-                          placeholder="Siguiente trámite"
-                          required
-                          aria-label="Siguiente trámite"
-                        />
-                        <select name="actor" aria-label="Responsable">
-                          <option>Ciudadano</option>
-                          <option>Abogado</option>
-                          <option>Autoridad</option>
-                        </select>
-                        <button disabled={busy}>Añadir trámite</button>
-                      </form>
-                    )}
-                  </div>
-                )}
-                {tab === "revision" && (
-                  <div className="exp-pane">
-                    <h3>Entrega y observaciones</h3>
-                    <p>
-                      El profesional asignado accede al expediente y sus
-                      archivos. Cada observación conserva autor y fecha.
-                    </p>
-                    {!lawyer && (
-                      <>
-                        <form
-                          className="exp-inline"
-                          onSubmit={(e) => {
-                            e.preventDefault();
-                            const f = new FormData(e.currentTarget);
-                            run(async () => {
-                              await api("/grants", {
-                                method: "POST",
-                                body: JSON.stringify({ email: f.get("email") }),
-                              });
-                              await refresh();
-                            });
-                          }}
-                        >
-                          <input
-                            type="email"
-                            name="email"
-                            required
-                            placeholder="Correo del abogado verificado"
-                            aria-label="Correo del abogado"
-                          />
-                          <button disabled={busy}>
-                            <ShieldCheck size={16} /> Autorizar acceso
-                          </button>
-                        </form>
-                        {data.lawyers.map((email) => (
-                          <p key={email}>
-                            {email}{" "}
-                            <button
-                              disabled={busy}
-                              onClick={() =>
-                                run(async () => {
-                                  await api(
-                                    `/grants/${encodeURIComponent(email)}`,
-                                    { method: "DELETE" },
-                                  );
-                                  await refresh();
-                                })
-                              }
-                            >
-                              Revocar acceso
-                            </button>
-                          </p>
-                        ))}
-                      </>
-                    )}
-                    {data.reviews
-                      .filter((r) => r.process_id === process.id)
-                      .map((r) => (
-                        <article className="exp-review" key={r.id}>
-                          <small>
-                            {r.actor} ·{" "}
-                            {new Date(r.created).toLocaleString("es-CO")} ·{" "}
-                            {r.decision}
-                          </small>
-                          <p>{r.text}</p>
-                        </article>
-                      ))}
-                    <form
-                      className="exp-form"
-                      onSubmit={(e) => {
-                        e.preventDefault();
-                        const f = new FormData(e.currentTarget);
-                        run(async () => {
-                          await api("/reviews", {
-                            method: "POST",
-                            body: JSON.stringify({
-                              owner: data.owner,
-                              process_id: process.id,
-                              text: f.get("text"),
-                              decision: f.get("decision"),
-                            }),
-                          });
-                          await refresh();
-                        });
-                        e.currentTarget.reset();
-                      }}
-                    >
-                      <label>
-                        Observación o decisión
-                        <textarea name="text" required minLength={5} />
-                      </label>
-                      <select name="decision" aria-label="Tipo de observación">
-                        <option value="observacion">
-                          Registrar observación
-                        </option>
-                        {!lawyer && (
-                          <>
-                            <option value="aceptar">Aceptar ajuste</option>
-                            <option value="pedir_aclaracion">
-                              Pedir aclaración
-                            </option>
-                          </>
-                        )}
-                      </select>
-                      <button disabled={busy}>Guardar revisión</button>
-                    </form>
-                  </div>
-                )}
+                {detail}
               </section>
             )}
           </>

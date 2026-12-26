@@ -125,7 +125,7 @@ def start():
         if not test and up(PORT):
             try:
                 status=c.get(URL+"/health").json()
-                if status.get("service")=="defiendete-lina-local" and status.get("version")=="13":
+                if status.get("service")=="defiendete-lina-local" and status.get("version")=="14":
                     webbrowser.open(URL+"/caso");return
             except Exception:pass
             raise RuntimeError("8010 ocupado. Cierra solo el backend anterior de Defiéndete y vuelve a abrir INICIAR.")
@@ -146,7 +146,7 @@ def start():
         with tempfile.TemporaryDirectory() as temp:
             os.environ.update(LINA_VALIDATION="1",DEF_DATA_DIR=temp,DEF_DATA_KEY=Fernet.generate_key().decode(),SECRET_KEY=secrets.token_hex(32))
             informe=validacion_lina.run()
-            record("Prueba ejecutada. Revisar el informe local de Lina 13.", source=informe)
+            record("Prueba ejecutada. Revisar el informe local de Lina 14.", source=informe)
         return
     print("Abre",URL+"/caso","· para detener, pulsa Ctrl+C aquí.")
     threading.Thread(target=open_tab,daemon=True).start()

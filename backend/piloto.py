@@ -28,7 +28,7 @@ class Invite(BaseModel):
 
 
 def create_app(origin, code, dist=DIST):
-    from api.routes import workspace, chat
+    from api.routes import workspace, chat, consulta
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     sessions = {}
     waiting = set()
@@ -70,6 +70,8 @@ def create_app(origin, code, dist=DIST):
             "Content-Security-Policy":"default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; object-src 'none'; form-action 'none'"})
         return response
 
+    @app.get("/dashboard/usuario")
+    @app.get("/")
     @app.get("/caso")
     async def home():
         return HTMLResponse(page)
@@ -83,7 +85,7 @@ def create_app(origin, code, dist=DIST):
             raise HTTPException(429,"Se agotaron los diez accesos de esta prueba.")
         issued += 1
         token = secrets.token_urlsafe(32)
-        user = dict(nombre="Invitado",role="ciudadano",email=secrets.token_hex(16)+"@example.invalid")
+        user = consulta.visitor()
         sessions["Bearer "+token] = dict(user=user, turns=0, writes=0)
         return dict(user=user,access_token=token)
 
@@ -96,6 +98,20 @@ def create_app(origin, code, dist=DIST):
             if data["writes"] > 100:
                 raise HTTPException(429,"Límite de cambios alcanzado.")
         return data
+
+    @app.post("/api/auth/continuar")
+    async def continue_case(body: consulta.Access, request: Request, data=Depends(guest)):
+        data["attempts"]=data.get("attempts",0)+1
+        if data["attempts"]>6:
+            raise HTTPException(429,"Demasiados intentos de acceso.")
+        if data["user"]["email"] in waiting:
+            raise HTTPException(409,"Espera a que termine la respuesta.")
+        result=await consulta.access(body,data["user"])
+        sessions.pop(request.headers["authorization"],None)
+        token=secrets.token_urlsafe(32)
+        data["user"]=result["user"]
+        sessions["Bearer "+token]=data
+        return {**result,"access_token":token}
 
     @app.delete("/api/auth/salir")
     async def leave(request: Request, data=Depends(guest)):
@@ -121,6 +137,8 @@ def create_app(origin, code, dist=DIST):
     @app.put("/api/chat/valoracion")
     async def evaluate(body: chat.Evaluation, data=Depends(guest)):
         owner = data["user"]["email"]
+        if data["user"].get("guest"):
+            raise HTTPException(403,"Entra a tu cuenta.")
         result = chat.evaluate(body,owner)
         ratings[owner,body.thread,str(body.request)] = result
         print("Valoraciones de cierre · claros",sum(v.get("useful") is True for v in ratings.values()),

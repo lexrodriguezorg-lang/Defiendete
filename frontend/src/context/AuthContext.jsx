@@ -1,5 +1,5 @@
-import Invitacion from '../pages/Invitacion'
-import {clearDraft} from '../pages/draft'
+import Landing from '../pages/Landing'
+import {startDraft,clearDraft} from '../pages/draft'
 import { createContext, useContext, useState, useEffect } from "react";
 export const pilot = !!document.querySelector('meta[name="lina-piloto"]')
 const invitation = pilot && new URLSearchParams(location.hash.slice(1)).get('invitar')
@@ -46,7 +46,7 @@ export const AuthProvider = ({ children }) => {
     try {
       const response = await fetch(`/api/auth/${path}`, {
         method: "POST",
-        headers: { "Content-Type": "application/json" },
+        headers: { "Content-Type": "application/json", ...(path==="continuar"?{Authorization:"Bearer "+user.token}:{}) },
         body: JSON.stringify(body),
       });
       const data = await response.json();
@@ -59,7 +59,7 @@ export const AuthProvider = ({ children }) => {
               : "Revisa los datos de acceso.",
         };
       persist({ ...data.user, token: data.access_token });
-      return { ok: true, role: data.user.role };
+      return { ok: true, role: data.user.role,thread:data.thread };
     } catch {
       return {
         ok: false,
@@ -70,18 +70,26 @@ export const AuthProvider = ({ children }) => {
   };
   const [joining,setJoining] = useState(false)
   const [notice,setNotice] = useState('')
-  if (pilot && !user) return <Invitacion ready={!!invitation} loading={loading} joining={joining} notice={notice}
-    enter={async()=>{
+  const [first,setFirst]=useState(null)
+  const visit=async()=>{
+    const result=await authenticate("visita",{})
+    if(!result.ok)setNotice(result.error)
+  }
+  if (pilot && !user) return <div className="site-root pilot-home"><Landing invitation={{ready:!!invitation,loading,joining,notice,
+    enter:async(text)=>{
       setJoining(true)
       const result=await authenticate('invitacion',{code:invitation})
       if(!result.ok)setNotice(result.error)
+      else if(text)setFirst(startDraft(text))
       setJoining(false)
-    }}/>
+    }}}/></div>
   return (
     <AuthContext.Provider
       value={{
         user,
         loading,
+        visit,notice,first,clearFirst:()=>setFirst(null),
+        claim: body=>authenticate("continuar",body),
         login: (email, password, role) =>
           authenticate("login", { email, password, role }),
         register: (data) => authenticate("register", data),
@@ -90,6 +98,7 @@ export const AuthProvider = ({ children }) => {
             fetch(pilot?'/api/auth/salir':'/api/gmail/session',{method:'DELETE',keepalive:true,
               headers:{Authorization:'Bearer '+user.token}}).catch(()=>{})
           }
+          setFirst(null)
           clearDraft()
           persist(null)
         },

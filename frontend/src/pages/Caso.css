@@ -1375,3 +1375,13 @@
   .ln-invite summary{padding:11px 0}
   .ln-art{display:none}
 }
+.ln header .logo-wrap span:first-child{color:#163936!important}
+.ln header .ln-access{margin-left:auto;border:1px solid #bfd7cf;color:#075b51;border-radius:24px;padding:7px 17px}
+.ln dialog.access14{max-width:min(430px,94vw);margin:auto;max-height:95dvh;overflow:auto}
+.ln .access14 form,.ln .access14 label{display:grid;gap:7px}
+.ln .access14 form{gap:16px;margin:18px 0 6px}
+.ln .access14 input{width:100%;border:1px solid #bed1cc;padding:12px;color:#18352e;background:white;border-radius:9px}
+.ln .access14 button.ln-review,.ln .ln-route button.ln-review{background:#08675e;color:white;justify-content:center;padding:11px 16px}
+.ln .access14 [role=alert]{color:#962b24}
+.ln aside .ln-brand .logo-wrap span:first-child{color:#fff!important}
+@media(max-width:530px){.ln header:has(.ln-access)>span{display:none}.ln header .ln-access{font-size:13px}}

@@ -43,7 +43,14 @@ class Action(BaseModel):
     deadline_source: str = ""
 
 
+class CaseEvent(BaseModel):
+    day: str = Field(pattern=r"^\d{4}-\d{2}-\d{2}$")
+    text: str = Field(min_length=1,max_length=500)
+    source: str = Field(min_length=1,max_length=300)
+
+
 class Process(BaseModel):
+    events: list[CaseEvent] = Field(default_factory=list,max_length=100)
     id: str = Field(min_length=1,max_length=120)
     relation: str = Field(default="",max_length=600)
     evidence: str = Field(default="",max_length=500)
@@ -105,6 +112,8 @@ def save_workspace(body: Workspace, user=Depends(get_current_user)):
         raise HTTPException(
             403, "Las observaciones profesionales se registran en revisión"
         )
+    if user.get("guest") and len(body.processes)!=1:
+        raise HTTPException(422,"Una consulta por visita.")
     process_ids = [p.id for p in body.processes]
     action_ids = [a.id for p in body.processes for a in p.actions]
     if len(set(process_ids)) != len(process_ids) or len(set(action_ids)) != len(
@@ -116,6 +125,8 @@ def save_workspace(body: Workspace, user=Depends(get_current_user)):
         row = db.execute(
             "SELECT revision FROM workspaces WHERE owner=?", (owner,)
         ).fetchone()
+        if user.get("guest") and row and unseal(row["payload"])["processes"][0]["id"] != process_ids[0]:
+            raise HTTPException(409,"Conserva la consulta actual.")
         revision = row["revision"] if row else 0
         if body.revision != revision:
             raise HTTPException(
