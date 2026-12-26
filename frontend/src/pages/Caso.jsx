@@ -115,7 +115,7 @@ export default function Caso() {
       <Paperclip size={14}/> Adjuntar PDF o TXT
     </button>
     <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
-    {doc && <details><summary>Texto a enviar {doc.partial?'· solo los primeros 3200 caracteres':''}</summary>
+    {doc && <details><summary>Texto a enviar {doc.partial?'· solo los primeros 96000 caracteres':''}</summary>
       <p className="chat-text">{doc.text}</p><button className="entry-chip" disabled={busy} onClick={()=>setDoc(null)}>Quitar</button></details>}
   </>
   return <div className="caso-page">

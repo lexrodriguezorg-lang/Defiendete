@@ -1,5 +1,4 @@
 """Chat ciudadano. El servidor decide titular, actuación, historial y evidencia."""
-import asyncio
 import io
 import json
 import logging
@@ -16,12 +15,12 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents.assistant import messages, check, Unsupported, misattributed
+from agents.assistant import check, Unsupported, misattributed
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
 from llm import _validate_local
-from rag.lina import retrieve
+from agents.investigacion import investigate
 
 router = APIRouter()
 busy = set()
@@ -92,13 +91,14 @@ class Turn(BaseModel):
     thread: str = Field(min_length=1,max_length=120)
     revision: int = Field(ge=0)
     request: uuid.UUID
-    document: str = Field(default="",max_length=3200)
+    document: str = Field(default="",max_length=96000)
 
 
 @router.get("/lina")
 def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
     for item in turns:
+        item.pop("research",None)
         if misattributed(item.get("answer","")):
             item["excluded"] = True
     return {"turns":turns,"revision":revision}
@@ -122,7 +122,7 @@ def extract(file:UploadFile, owner=Depends(citizen)):
         else:
             raise ValueError
         if not out or "\0" in out: raise ValueError
-        return {"text":out[:3200],"partial":len(out)>3200}
+        return {"text":out[:96000],"partial":len(out)>96000}
     except Exception:
         raise HTTPException(422,"Se requiere TXT UTF-8 o PDF con texto, sin contraseña, hasta 40 páginas. Sin OCR.")
 
@@ -142,17 +142,17 @@ async def generate(turn, owner, card, previous, base):
     try:
         async with httpx.AsyncClient(base_url=base,trust_env=False,timeout=httpx.Timeout(180,connect=4)) as c:
             model=(await c.post("/api/show",json={"model":"lina"})).raise_for_status().json()
-            if model.get("remote_host") or model.get("remote_model"):
+            if model.get("details",{}).get("family")!="gemma3" or model.get("remote_host") or model.get("remote_model"):
                 raise Incomplete
-            before=elapsed()
-            context=[p for p in previous if not misattributed(p["answer"])]
-            source,hits=await asyncio.to_thread(retrieve,turn.text,context)
-            stats.update(source_count=len(hits),retrieval_ms=elapsed()-before,source=source or "Sin búsqueda jurídica")
-            prompt=messages(model.get("system") or "",card,previous,turn.text,hits,turn.document)
+            persona=model.get("system") or ""
+            if not persona.strip():
+                raise Incomplete
+            prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats)
+            stats.update(source_count=len(hits),source=source or "Sin herramientas")
             omitted=len(prompt)-2<2*turn.revision
             yield event(source=source,windowed=omitted)
             data={"model":"lina","stream":True,"messages":prompt,
-                  "options":{"num_ctx":8192,"num_predict":2048,"temperature":0.25}}
+                  "options":{"num_ctx":8192,"num_predict":2048}}
             pending=answer=""
             async with c.stream("POST","/api/chat",json=data) as response:
                 response.raise_for_status()
@@ -187,7 +187,9 @@ async def generate(turn, owner, card, previous, base):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
+            value=dict(recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
+            if os.getenv("LINA_VALIDATION")=="1":
+                value["metrics"]=dict(stats)
             save(owner,turn.thread,turn.revision,str(turn.request),value)
             stats["result"]="ok"
             yield event(done=True,revision=turn.revision+1,hits=hits)

@@ -1,0 +1,20 @@
+# Lina 03 · Recuperación
+
+| Procedencia | Integración y alcance |
+| --- | --- |
+| Defiendete-Lina-Agente-0.5.zip | Decisiones sucesivas de Lina, herramientas delimitadas, referencias seleccionadas y traza. Se reemplaza el plan obligatorio por una acción por ronda con salida directa. |
+| Lina-0.5-memoria.zip y Lina-0.6-cronologia.zip | Separación de declaraciones y respuestas, fecha de registro y orden por actuación. Se reutiliza la tabla cifrada actual. No se importaron automáticamente antiguas bases sin titular comprobado. |
+| Lina-0.7-recepcion.zip | Atención progresiva y catálogo S01–S07. Se excluyen el disparador por palabras, el modelo predeterminado lina:qwen7b y la contratación. S08 sigue fuera de la oferta automática. No hay tarifas autorizadas ni persistencia de propuestas contratables. |
+| lina_conocimiento.py y lina_conocimiento_v2(1).py | Consulta semántica opcional de índice JSON BGE-M3 de 1024 dimensiones mediante Ollama local. La copia V2 sin sufijo tiene idéntico SHA-256. No se regenera el índice. |
+| Defiendete-Central-RC1.zip | Se conserva Central de la integración con números en FTS5, bloqueo por estado y verificación del archivo por SHA-256 al leer un artículo. |
+| Defiendete-Fidelidad-0.2.zip | Extracción de radicados y componentes económicos, sin autenticar. El subtotal no prueba saldo. |
+| Integración 02 | React y FastAPI, autenticación, cifrado, historial, actualización rápida de Git, arranque Windows, transmisión y métricas. |
+
+## Herramientas
+
+- buscar_norma usa SQLite, índice local o Qdrant según configuración. articulo exige la base biblioteca_juridica.sqlite3 y el árbol de fuentes de Central. Configuración opcional mediante LINA_BIBLIOTECA.
+- conocimiento usa LINA_INDICE o D:\InteligenciaArtificial\Conocimiento\lina_indice_v1.json. Solo encuentra jurisprudencia si fue indexada. La similitud no prueba pertinencia, vigencia ni autenticidad.
+- inventario, buscar_documento, leer_pagina y cifras trabajan sobre texto privado del turno o de la ventana histórica. Hasta 5 MB, 40 páginas PDF con texto o TXT UTF-8 y 96 000 caracteres por adjunto. Los fragmentos visibles son parciales. La búsqueda documental es léxica. Queda pendiente recuperar el ranking vectorial de adjuntos y el OCR.
+- cronologia permite consultar declaraciones de la ventana por número inicial. servicios entrega el catálogo preliminar sin precios.
+
+No hay conexión automática a Fiscalía, Rama Judicial ni servicios de pago. No se han verificado el Modelfile del disco, el tamaño efectivo del corpus, los índices ni la ejecución de BGE-M3 en el equipo.

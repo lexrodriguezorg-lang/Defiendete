@@ -68,9 +68,9 @@ class Pilot(unittest.TestCase):
     def test_extract(self):
         def upload(name,data):
             return self.c.post('/api/chat/extract',headers=self.headers[0],files={'file':(name,data)})
-        r=upload('piloto.txt',('á'*4000).encode()).json()
+        r=upload('piloto.txt',('á'*97000).encode()).json()
         self.assertTrue(r['partial'])
-        self.assertEqual(len(r['text']),3200)
+        self.assertEqual(len(r['text']),96000)
         self.assertEqual(upload('sintexto.pdf',b'invalido').status_code,422)
         self.assertEqual(upload('vacio.txt',b'').status_code,413)
 

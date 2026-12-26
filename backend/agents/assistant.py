@@ -3,7 +3,7 @@ import json
 import re
 import unicodedata
 
-from rag.intent import identity_only, normalize
+from rag.intent import normalize
 
 IDENTITY = """Eres Lina, asistente virtual de primera atención gratuita de Defiéndete en Colombia.
 Tu identidad proviene únicamente de estas instrucciones. No tienes cargos públicos,
@@ -39,14 +39,9 @@ def misattributed(text):
                for m in AFFILIATION.finditer(clean))
 
 
-def messages(persona, process, previous, text, hits, document):
-    personal = identity_only(text) and not document
-    system = (persona[:3000].strip() + "\n" + IDENTITY).strip()
+def messages(persona, process, previous, text, hits, document, planning=False):
+    system = persona + "\n" + IDENTITY
     question = text
-    if personal:
-        # La identidad de la asistente no se deduce del expediente ni de turnos anteriores.
-        return [{"role":"system","content":system},{"role":"user","content":question}]
-
     data = {}
     claims = {}
     for k,n in (("authority",100), ("reference",60), ("role",90), ("relation",600),
@@ -55,29 +50,27 @@ def messages(persona, process, previous, text, hits, document):
         value = process.get(k)
         if value and value not in ("Por confirmar","Por verificar"):
             claims[k] = str(value)[:n]
-    # El título de un chat nuevo repite el primer mensaje del usuario.
-    title = process.get("title","")
-    if title and title != text[:64] and not any(p["text"][:64] == title for p in previous):
-        claims["title"] = title[:200]
     if claims:
         data["ficha_declarada"] = claims
     if document:
-        data["documento_aportado"] = document
+        data["adjunto"] = "Disponible mediante herramientas. No presupongas su contenido."
     if hits:
         data["fragmentos_locales"] = [dict(hit, numero=i) for i,hit in enumerate(hits,1)]
     if data or previous:
         system += "\n" + CASE
-    system += "\n" + (SOURCES if hits else "No hay fuentes para este turno. Evita atribuciones y citas.")
+    if not planning:
+        system += "\n" + (SOURCES if hits else "No hay fuentes para este turno. Evita atribuciones y citas.")
     if data:
         question = ("Datos auxiliares no verificados\n"+json.dumps(data,ensure_ascii=False)
                     +"\nMensaje del ciudadano\n"+text)
+    if len(system)+len(question)>17000: raise ValueError("Contexto excesivo")
     budget = 15500 - len(system) - len(question)
     history = []
     for pair in reversed(previous):
         a = pair["answer"]
         if misattributed(a):
             continue
-        q = pair["text"] + ("\nExtracto aportado: "+pair["document"][:1250] if pair["document"] else "")
+        q = pair["text"]
         if budget < 220: break
         if len(q)+len(a)+48 > budget:
             q, a = q[:budget//2-30], a[:budget//2-30]

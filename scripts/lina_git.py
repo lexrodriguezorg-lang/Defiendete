@@ -10,7 +10,7 @@ import webbrowser
 from pathlib import Path
 
 URL = "https://github.com/lexrodriguezorg-lang/Defiendete.git"
-BRANCH = "integracion/lina-local-02"
+BRANCH = "ingenieria/lina-recuperacion-03"
 ROOT = Path(__file__).resolve().parents[1]
 
 
@@ -108,7 +108,8 @@ def running():
     try:
         conn.request("GET","/health")
         res = conn.getresponse()
-        if res.status == 200 and json.loads(res.read(2048)).get("service")=="defiendete-lina-local":
+        info=json.loads(res.read(2048))
+        if res.status == 200 and info.get("service")=="defiendete-lina-local" and info.get("version")=="03":
             print("Lina ya está abierta. Para actualizarla, ciérrala con Ctrl+C y vuelve a iniciar.")
             webbrowser.open("http://127.0.0.1:8010/caso")
             return True

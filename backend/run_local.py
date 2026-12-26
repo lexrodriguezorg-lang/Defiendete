@@ -71,6 +71,8 @@ def local_model(c):
         raise RuntimeError("Ollama no encuentra lina:latest en el directorio activo. No se instaló otro modelo.")
     info=c.post(OLLAMA+"/api/show",json={"model":"lina"}).raise_for_status().json()
     if info.get("remote_model") or info.get("remote_host"): raise RuntimeError("El modelo no es local.")
+    if info.get("details",{}).get("family")!="gemma3" or not info.get("system","").strip():
+        raise RuntimeError("Revisa lina con ollama show. Se esperaba Gemma 3 con instrucciones propias. No se cambió el modelo.")
     print("Lina disponible en este equipo.")
 
 def stop():
@@ -103,7 +105,7 @@ def start():
         if not test and up(PORT):
             try:
                 status=c.get(URL+"/health").json()
-                if status.get("service")=="defiendete-lina-local" and status.get("version")=="02":
+                if status.get("service")=="defiendete-lina-local" and status.get("version")=="03":
                     webbrowser.open(URL+"/caso");return
             except Exception:pass
             raise RuntimeError("8010 ocupado. Cierra solo el backend anterior de Defiéndete y vuelve a abrir INICIAR.")
@@ -120,11 +122,11 @@ def start():
     except ValueError:print("Varias bibliotecas. No se seleccionó una automáticamente.")
     if test:
         import tempfile
-        import check_local
+        import validacion_lina
         with tempfile.TemporaryDirectory() as temp:
-            os.environ.update(DEF_DATA_DIR=temp,DEF_DATA_KEY=Fernet.generate_key().decode(),SECRET_KEY=secrets.token_hex(32))
-            check_local.run()
-            record("Prueba superada. Presentación, dos turnos, memoria inmediata y separación de actuaciones.", **check_local.report)
+            os.environ.update(LINA_VALIDATION="1",DEF_DATA_DIR=temp,DEF_DATA_KEY=Fernet.generate_key().decode(),SECRET_KEY=secrets.token_hex(32))
+            informe=validacion_lina.run()
+            record("Prueba ejecutada. Revisar el informe local de Lina 03.", source=informe)
         return
     print("Abre",URL+"/caso","· para detener, pulsa Ctrl+C aquí.")
     threading.Thread(target=open_tab,daemon=True).start()

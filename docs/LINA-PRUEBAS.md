@@ -1,0 +1,17 @@
+# Verificación de Lina 03
+
+En Linux con Python 3.12 pasaron 29 pruebas de backend, 5 de actualización Git con repositorios temporales y 3 de consumo del flujo en Node. No se simularon respuestas de Lina. test_retrieval incluye pruebas del filtro histórico, que ya no dirige el chat. No se ejecutó una compilación completa de React ni un arranque de Windows en este entorno.
+
+- Desde backend ejecutar python -m unittest test_autonomia test_lina test_fidelidad test_central_juridica test_retrieval tests_workspace
+- Desde scripts ejecutar python -m unittest test_lina_git
+- Desde frontend ejecutar node --test linaStream.test.mjs
+
+## Validación local pendiente
+
+Desde la raíz del clon de ingenieria/lina-recuperacion-03 ejecutar .\INICIAR.cmd --test con Python 3.12 x64 y Git. El servidor habitual puede abrirse después con .\INICIAR.cmd y Node/npm. Cerrar antes la instancia 02. La prueba no descarga modelos ni exige cargar expedientes. Usa TestClient de FastAPI y Ollama real. La sesión normal reutiliza la carpeta de datos existente.
+
+El informe LINA-03-*.jsonl queda en el clon, excluido de Git. Contiene metadatos técnicos de archivos de Lina, parámetros seleccionados, intercambio ficticio, fragmentos de la biblioteca y mediciones. No contiene el SYSTEM completo. Revisar las rutas y fuentes antes de compartirlo. ESTADO-LINA.txt recoge el último estado. No se envían automáticamente.
+
+Revisar la respuesta directa y la integrada a la misma presentación. Verificar identidad y ausencia de investigación innecesaria. Revisar los 13 turnos del fondo, la corrección del día 8 al 18, la clave del aviso posterior al carácter 3200, la ausencia de vínculo procesal asumido, las fuentes frente a los textos efectivamente recuperados y la separación de actuaciones y ciudadanos. Comprobar que una consulta sin resultados no se presente como verificación. Revisar manualmente riesgos, pertinencia, naturalidad y afirmaciones sobre precios o trámites. Un informe sin alertas automáticas no equivale a aprobación.
+
+Las métricas separan decisión y respuesta, primera salida visible, tokens, velocidad de generación final, RAM del servidor y del sistema, y VRAM reportada por Ollama si está disponible. Son muestras, no picos. No hay mediciones actuales del equipo de Dirección.
