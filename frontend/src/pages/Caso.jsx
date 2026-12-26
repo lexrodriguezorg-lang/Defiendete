@@ -231,7 +231,7 @@ export default function Caso() {
   const locked=busy||!ready||mailBusy||(!mail&&!mailError)
   const gmail=mail?.account
   const mailLabel=useMail?'Gmail automático':gmail?'Activar Gmail':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
-  return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
+  return <div className={`ln ${user.guest?"ln-visitor":""} ${entry?"ln-start":""}`} onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
     {user.guest && <dialog className="access14" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
       <button type="button" className="ln-close" disabled={signing} onClick={()=>setGate(null)} aria-label="Cerrar"><X/></button>
       <h2>{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
@@ -267,7 +267,7 @@ export default function Caso() {
     </aside></>}
     <main>
       <header>
-        {user.guest?<Logo size={30}/>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
+        {user.guest?<Logo size={36}/>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
         <b>Lina</b><span>Primera atención</span>
         {user.guest?(!turns.length||turns.at(-1)?.locked)&&<button className="ln-access" onClick={()=>{setAccessError('');setGate({mode:'login',thread:turns.at(-1)?.locked?thread:''})}} disabled={busy||!!(turns.length&&!turns.at(-1)?.locked)}>Ingresar</button>:pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
           <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>}
@@ -275,9 +275,9 @@ export default function Caso() {
       </header>
       <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
         <div className="ln-column">
-          {entry && <div className="ln-welcome"><Scale/>
+          {entry && <div className="ln-welcome"><div className="ln-seal"><Scale/></div><div className="ln-kicker">Consulta gratuita</div>
             <h1>{busy?'Abriendo tu consulta…':'¿Qué te preocupa hoy?'}</h1>
-            <p>Cuéntame qué pasó, con tus propias palabras.</p>
+            <p>Cuéntame qué pasó y qué te gustaría resolver.</p>
           </div>}
           {[...turns,...(pending?[pending]:[])].map((t,i)=><article key={i}>
             <div className="ln-own">{t.text}
@@ -286,7 +286,7 @@ export default function Caso() {
               <div><strong>Lina</strong>
                 {t.excluded && <p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
-                {t.excluded?<details><summary>Ver respuesta descartada</summary><Reply text={t.answer}/></details>:t.locked?<section className="ln-route">
+                {t.withheld?<p className="ln-muted" role="status">Tu relato quedó guardado. La respuesta no pasó la revisión. Puedes seguir contando lo ocurrido o pedir que Lina organice el caso.</p>:t.excluded?<details><summary>Ver respuesta descartada</summary><Reply text={t.answer}/></details>:t.locked?<section className="ln-route">
                   <strong>Tu orientación inicial está lista</strong>
                   <p>Guarda la consulta para ver la estrategia preliminar y revisar el alcance y el costo del apoyo disponible. Sin compromiso de pago.</p>
                   {i===turns.length-1&&!pending&&<button className="ln-review" disabled={locked} onClick={()=>{setAccessError('');setGate({mode:'register',thread})}}>Ver estrategia y costo</button>}
@@ -327,11 +327,11 @@ export default function Caso() {
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
-        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
+        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
-          <textarea rows={1} placeholder="Escribe a Lina…" aria-label="Mensaje para Lina" {...inputProps}/>
+          <textarea rows={1} placeholder={entry?"Escribe aquí lo que te preocupa…":"Escribe a Lina…"} aria-label="Mensaje para Lina" {...inputProps}/>
           <div className="ln-tools">
             {!restricted && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>

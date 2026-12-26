@@ -78,3 +78,6 @@ El cierre propone título, resumen, preguntas, soportes, un siguiente paso y ref
 ## 16 · Recuperación de respuestas incompletas
 
 Una respuesta anterior con marcas de plantilla queda plegada al abrir el historial. Reconstruir desde mi relato solicita el cierre del hilo actual. No consulta otras cuentas ni incorpora información de ChatGPT. El contraste comprueba declaración, acciones ofrecidas y posibles sustituciones de caso, sin certificar la veracidad de los hechos. Las citas bibliográficas numéricas se admiten.
+
+## 17 · Continuidad
+Tras dos rechazos de contenido fuera de la lectura de correo se guarda en el hilo el relato original, sin respuesta, ficha ni servicio. La interfaz distingue este estado de una respuesta de Lina. Se mantiene el control de permisos del hilo. Un error de transporte aún requiere revisar el historial. El cambio no recupera mensajes nunca enviados o descartados por versiones anteriores.

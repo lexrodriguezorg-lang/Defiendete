@@ -93,7 +93,7 @@ app.include_router(gmail.router, prefix="/api/gmail")
 
 @app.get("/health")
 async def health():
-    return {"service":"defiendete-lina-local","version":"16","status":"ok"}
+    return {"service":"defiendete-lina-local","version":"17","status":"ok"}
 
 dist = Path(__file__).resolve().parents[1] / "frontend" / "dist"
 if (dist/"assets").is_dir():

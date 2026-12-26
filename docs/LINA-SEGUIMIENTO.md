@@ -69,3 +69,6 @@ En modo personal iniciar con INICIAR.cmd, usar la cuenta que conserva el histori
 ## 16 · Incidente de sustitución de caso
 
 El usuario recibió un ejemplo de otro asunto con instrucciones de redacción y ofrecimientos sin autorización. El formato observado no es el del cierre de la versión 15. No se dispone de la traza del turno original para determinar qué decisión se tomó ni la versión que lo produjo. Se añadieron decisión inicial, contraste y motivo de rechazo al diagnóstico local sin texto del ciudadano. Sin cambios de modelo ni de Modelfile.
+
+## 17 · Consulta 3M
+Se detectó además una pestaña de panel anterior que cambió al recargar. Chat de escritorio acotado, imagen original del sitio en lugar del SVG aproximado. Se registran categorías de rechazo sin añadir contenido al registro técnico. Validación pendiente en Gemma local. Criterio de aceptación funcional: diálogo continuo, correcciones y roles preservados, hechos separados de expectativas, sin arrendamiento inventado, estrategia en la cuenta correcta y solo costos autorizados.

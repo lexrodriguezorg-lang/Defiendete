@@ -67,7 +67,10 @@ def direct_messages(persona, text):
 
 
 def messages(persona, process, previous, text, hits, document):
-    system = "\n".join((persona, LIMITS, DIALOGUE))
+    system = "\n".join((persona, LIMITS, DIALOGUE,
+        "Este turno es conversación. Contesta en dos o tres frases, hasta 85 palabras. "
+        "Atiende la última intervención. Si estás recibiendo el caso, aclara solo lo que cambiaría el siguiente paso. "
+        "La ficha y el presupuesto van en otra etapa. Escribe directamente al ciudadano, en texto sencillo."))
     if not any(h.get("gmail_id") for h in hits):
         system += "\nNo recibiste correos de Gmail en este turno. No prometas leer más tarde ni solicites copiar mensajes. No inventes el estado de conexión. La aplicación gestiona el permiso. No atribuyas al buzón datos del historial."
     if hits:

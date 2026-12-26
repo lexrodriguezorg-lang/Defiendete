@@ -175,9 +175,13 @@ class OutputReview(unittest.TestCase):
         self.assertIn(old[0]["text"],records)
         for reason in ("hechos","gestion","plantilla"):
             with self.assertRaises(Unsupported):
-                validate(dict(entrega="dialogo",control=reason,ancla=""),records,False)
+                validate(dict(control=reason,ancla=""),records,False)
         with self.assertRaises(Unsupported):
-            validate(dict(entrega="expediente",control="valido",ancla="contrato de arrendamiento"),records,True)
+            validate(dict(control="valido",ancla="contrato de arrendamiento"),records,True)
         with self.assertRaises(Unsupported) as ex:
             validate(dict(entrega="expediente",control="valido",ancla=""),records,False)
-        self.assertEqual(ex.exception.reason,"expediente")
+        self.assertEqual(ex.exception.reason,"control")
+        self.assertEqual(req["format"]["required"],["control"])
+        req,_=review_request(turn,old,{},[],"",{"title":"Firma"})
+        self.assertIn("0",req["format"]["properties"]["frase"]["enum"])
+        self.assertEqual(validate(dict(control="valido",ancla=old[0]["text"]),records,True),old[0]["text"])

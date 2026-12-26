@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents import expediente, contraste
-from agents.assistant import check, Unsupported, misattributed, messages
+from agents.assistant import check, Unsupported, misattributed, messages, direct_messages
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
@@ -258,6 +258,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     "su alcance en una frase sencilla. No narres búsquedas ni incluyas enlaces. "
                     "No atribuyas intenciones. En cierre, indica solo qué falta comprobar o una pregunta decisiva."
                 )
+            withheld=False
             for attempt in range(2):
                 answer=""
                 draft=service=None
@@ -300,15 +301,22 @@ async def generate(turn, owner, card, previous, base, mail=None):
                             else: raise Incomplete
                     if not cited:
                         yield event(progress="Contrastando el borrador con tus datos…")
-                        await contraste.review(c,turn,previous,card,hits,answer,draft,stats)
                         check(answer,len(hits))
+                        await contraste.review(c,turn,previous,card,hits,answer,draft,stats)
                     break
                 except Unsupported as rejection:
+                    stats.setdefault("rejections",[]).append(rejection.reason)
                     stats["validation_reason"]=rejection.reason
                     stats["validation_failures"]=attempt+1
                     if attempt:
                         if not cited:
-                            raise
+                            # Guardar solo el relato original en el hilo privado. Nunca el borrador fallido.
+                            withheld=True
+                            route=False
+                            draft=service=None
+                            answer=""
+                            hits=[]
+                            break
                         evidence_only=True
                         answer=""
                         mail_status="Hay extractos de Gmail, pero no se pudo validar la interpretación. Consulta los textos originales."
@@ -316,13 +324,14 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         break
                     yield event(reset=True,progress="Revisando el respaldo de la respuesta…")
                     if not cited:
-                        if rejection.reason=="expediente":
-                            route=True
                         clean_history=[dict(row,answer="") for row in previous]
-                        prompt=messages(persona,card,clean_history,turn.text,hits,turn.document)
+                        prompt=(direct_messages(persona,turn.text) if stats.get("scope")=="conversar" else
+                                messages(persona,card,clean_history,turn.text,hits,turn.document))
                         if route:
                             prompt=expediente.closure_prompt(prompt,clean_history,turn)
                             data.update(stream=False,format=expediente.schema())
+                        else:
+                            prompt[-1]["content"]+="\nResponde con una sola pregunta breve y abierta sobre lo que falta aclarar, sin afirmar hechos ni sugerir una respuesta."
                         data["messages"]=prompt
                         data["options"]["temperature"]=0
                         prompt[0]["content"]+="\nEl borrador no pasó la comprobación de "+rejection.reason+". Descarta supuestos, ejemplos y notas editoriales. Ante información insuficiente señala la incertidumbre."
@@ -335,21 +344,21 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=10,reviewed=stats.get("review")=="ok",route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(withheld=withheld,protocol=10,reviewed=stats.get("review")=="ok",route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if draft:
                 value["draft"]=draft
             stats["first_visible_ms"]=elapsed()
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
-            stats["result"]="evidence_only" if evidence_only else "ok"
+            stats["result"]="withheld" if withheld else "evidence_only" if evidence_only else "ok"
             if route and owner.endswith("@example.invalid"):
                 yield event(done=True,route=True,locked=True,revision=turn.revision+1,hits=[],progress="")
                 return
             if answer:
                 for offset in range(0,len(answer),180):
                     yield event(delta=answer[offset:offset+180],progress="")
-            yield event(done=True,route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
+            yield event(done=True,withheld=withheld,route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."

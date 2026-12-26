@@ -85,3 +85,7 @@ Pruebas de almacenamiento y validación de campos con datos ficticios. Ficha ocu
 ## 16 · Regresión del formato y la memoria
 
 Se probaron segmentos de la salida reportada, exclusión del texto anterior, conservación de la intervención original, rechazo de anclas ajenas y paso de respuesta libre a cierre según el dictamen. Se amplió la prueba opcional con Ollama para exigir expediente y revisión en el caso ficticio. No se ejecutó esa generación en el entorno de desarrollo, donde no se dispone de Lina. Validar en Windows el tiempo adicional, la fidelidad al relato y la utilidad de la estrategia.
+
+## 26 de diciembre de 2026 · PC local, versión 16
+Prueba manual en /caso de visitante, 1624 × 860. Caso anonimizado del fondo de 3M. Dos aperturas rechazadas (plantilla, hechos). Presentación correcta al saludar por separado. Declaración de solicitante y deudor solidario rechazada. Relato completo con audiencia anunciada, resultado incierto, enero hipotético y posible proceso penal sin confirmar también rechazado al pedir expediente. Sin panel generado. La interfaz no reveló el borrador privado, por lo que no se atribuye cada rechazo a una invención efectiva del modelo.
+En 17 se comprobó compilación, manejo de sesión, transferencia de ficha de control y navegación en Chromium a 1624 y 375 px, tanto en piloto como en servicio local de desarrollo. Pendiente repetir la conversación real en el PC tras actualizar.
