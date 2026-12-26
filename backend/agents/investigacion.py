@@ -316,6 +316,9 @@ async def investigate(client, persona, card, previous, turn, stats, mail=None):
     trace, pool, seen = [], [], set()
     if (mail is None or not mail.explicit) and not turn.document and not turn.route:
         scope=await decide_scope(client,turn,stats)
+        if scope=="conversar" and previous:
+            # Una rectificación breve puede parecer una presentación aislada.
+            scope=stats["scope"]="evaluar_contexto"
         if scope=="preparar_expediente":
             stats["orientation"]=True
         elif scope=="solicitar_gmail" and mail is not None:

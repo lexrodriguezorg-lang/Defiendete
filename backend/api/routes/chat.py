@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents import expediente, contraste
-from agents.assistant import check, Unsupported, misattributed, messages, direct_messages
+from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_question
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
@@ -258,13 +258,14 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     "su alcance en una frase sencilla. No narres búsquedas ni incluyas enlaces. "
                     "No atribuyas intenciones. En cierre, indica solo qué falta comprobar o una pregunta decisiva."
                 )
-            withheld=False
+            recovering=withheld=False
             for attempt in range(2):
                 answer=""
                 draft=service=None
                 try:
-                    if cited or route:
-                        yield event(progress="Organizando el expediente y la estrategia…" if route else "Comprobando citas…")
+                    if cited or route or recovering:
+                        if not recovering:
+                            yield event(progress="Organizando el expediente y la estrategia…" if route else "Comprobando citas…")
                         frame=(await c.post("/api/chat",json=data)).raise_for_status().json()
                         if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done")
                             or frame.get("message",{}).get("tool_calls") or frame.get("error")):
@@ -273,7 +274,9 @@ async def generate(turn, owner, card, previous, base, mail=None):
                                      eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
                         if frame.get("done_reason") not in ("stop",None):
                             raise Unsupported
-                        if route:
+                        if recovering:
+                            answer=read_question(frame["message"]["content"])
+                        elif route:
                             answer,service,draft=expediente.build(frame["message"]["content"],hits,previous,turn)
                         else:
                             answer=mail_answer(frame["message"]["content"],hits)
@@ -325,15 +328,18 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     yield event(reset=True,progress="Revisando el respaldo de la respuesta…")
                     if not cited:
                         clean_history=[dict(row,answer="") for row in previous]
-                        prompt=(direct_messages(persona,turn.text) if stats.get("scope")=="conversar" else
-                                messages(persona,card,clean_history,turn.text,hits,turn.document))
-                        if route:
-                            prompt=expediente.closure_prompt(prompt,clean_history,turn)
-                            data.update(stream=False,format=expediente.schema())
-                        else:
-                            prompt[-1]["content"]+="\nResponde con una sola pregunta breve y abierta sobre lo que falta aclarar, sin afirmar hechos ni sugerir una respuesta."
-                        data["messages"]=prompt
                         data["options"]["temperature"]=0
+                        if not route:
+                            recovering=True
+                            data.update(stream=False,messages=recovery_prompt(clean_history,turn),
+                                        format={"type":"object","required":["pregunta"],
+                                                "additionalProperties":False,
+                                                "properties":{"pregunta":{"type":"string","maxLength":222}}})
+                            data["options"]["num_predict"]=140
+                            continue
+                        prompt=messages(persona,card,clean_history,turn.text,hits,turn.document)
+                        prompt=expediente.closure_prompt(prompt,clean_history,turn)
+                        data.update(stream=False,format=expediente.schema(),messages=prompt)
                         prompt[0]["content"]+="\nEl borrador no pasó la comprobación de "+rejection.reason+". Descarta supuestos, ejemplos y notas editoriales. Ante información insuficiente señala la incertidumbre."
                     prompt[0]["content"] += (
                         "\nReformula brevemente. Describe únicamente lo respaldado, sin afirmar gestiones propias "

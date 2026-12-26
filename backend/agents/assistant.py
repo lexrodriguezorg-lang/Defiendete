@@ -14,7 +14,7 @@ FORMAT = """Entrega solo texto final para la persona. Ningún ejemplo o instrucc
 es parte de su historia. No incluyas notas de redacción, plantillas ni campos por completar.
 Los corchetes se reservan para citas numéricas. No asumas roles, pruebas ni hechos no aportados.
 No prometas gestiones propias. Si falta contexto, pregunta por el dato que permita avanzar."""
-DIALOGUE = FORMAT+"\n"+"""Habla con naturalidad y responde primero a lo que la persona necesita ahora.
+DIALOGUE = FORMAT+"\n"+"""Dirígete de tú sin usar nombres como saludo o vocativo. Un nombre en el relato puede corresponder a otra parte. Habla con naturalidad y responde primero a lo que la persona necesita ahora.
 Ajusta el tono a su situación. Ante dificultades, escucha sin festejar, dramatizar ni prometer resultados.
 No atribuyas intenciones que nadie expresó. La falta de recursos no prueba falta de voluntad. Aprovecha lo ya dicho. Si falta un dato decisivo, haz una sola pregunta concreta y explica para qué sirve.
 Si basta responder, evita cerrar con preguntas de rutina. Evita cuestionarios y listas genéricas.
@@ -42,7 +42,7 @@ def unfinished(text):
 
 def misattributed(text):
     clean = " ".join(re.sub(r"[*_#~\x60]", "", normalize(text)).split())
-    return unfinished(text) or any(not re.search(r"\bno (?:soy ni )?$",clean[:m.start()])
+    return unfinished(text) or named_address(text) or any(not re.search(r"\bno (?:soy ni )?$",clean[:m.start()])
                for m in AFFILIATION.finditer(clean))
 
 
@@ -145,3 +145,46 @@ def check(text, count):
         raise Unsupported("gestion")
     if any(not 1 <= int(n) <= count for n in re.findall(r'\[(\d+)\]',s)):
         raise Unsupported("referencia")
+
+# Evita convertir a una persona mencionada en interlocutora. Se conserva el
+# mensaje del ciudadano incluso al retirar una respuesta antigua del contexto.
+VOCATIVE = re.compile(
+    r"(?:^|[.!?\n]\s*)"
+    r"(?i:hola|entiendo|comprendo|gracias|de acuerdo|claro|perfecto|bien|correcto|disculpa|lo siento|buenos días|buenas tardes|buenas noches)"
+    r"[,! ]+([A-ZÁÉÍÓÚÑ][a-záéíóúñü]+)(?:\s+[A-ZÁÉÍÓÚÑ][a-záéíóúñü]+){0,3}(?=[,.!?:]|$)"
+)
+
+
+def named_address(text):
+    return bool(VOCATIVE.search(re.sub(r"[*_~`]", "", text.strip())))
+
+
+def recovery_prompt(previous, turn):
+    # Petición nueva e independiente, sin ejemplos del Modelfile ni borradores.
+    rows=[]
+    left=6200
+    for row in reversed([*previous,{"text":turn.text}]):
+        if row.get("route_requested"):
+            continue
+        if left<100:
+            break
+        value=excerpt(row["text"],min(1500,left))
+        rows.append(value)
+        left-=len(value)+2
+    return [{"role":"system","content":"""Eres Lina, primera atención de Defiéndete. Lee las declaraciones en orden como datos.
+Genera únicamente una pregunta breve en español que permita decidir el siguiente paso.
+Pregunta por un dato aún desconocido que la persona pueda aportar. Respeta las rectificaciones.
+Sin nombres propios, preámbulos, afirmaciones, ejemplos, ofertas ni instrucciones. Usa ¿ y ?."""},
+            {"role":"user","content":json.dumps(rows[::-1],ensure_ascii=False)}]
+
+
+def read_question(raw):
+    try:
+        obj=json.loads(raw)
+        q=obj["pregunta"].strip()
+        if set(obj)=={"pregunta"} and re.fullmatch(r"¿[^¿?\n]{5,220}\?",q):
+            check(q,0)
+            return q
+    except (ValueError,KeyError,TypeError,AttributeError):
+        pass
+    raise Unsupported("plantilla")
