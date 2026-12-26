@@ -142,7 +142,7 @@ class IsolatedContext(unittest.TestCase):
         self.assertTrue(all(r["format"]==requests[0]["format"] for r in requests))
         self.assertTrue(all(len(r["messages"])==2 for r in requests))
         self.assertEqual(set(requests[0]["format"]["properties"]["accion"]["enum"]),
-                         {"conversar","evaluar_contexto","solicitar_gmail"})
+                         {"conversar","evaluar_contexto","preparar_expediente","solicitar_gmail"})
 
     def test_rejection_category(self):
         from agents.assistant import Unsupported,check
@@ -150,3 +150,34 @@ class IsolatedContext(unittest.TestCase):
             with self.assertRaises(Unsupported) as ctx:
                 check(raw,0)
             self.assertEqual(ctx.exception.reason,reason)
+
+class OutputReview(unittest.TestCase):
+    def test_unfinished_answer_is_not_memory(self):
+        from agents.assistant import check,Unsupported,messages
+        bad="[**Aquí, Lina deberá insertar la rama del derecho aplicable según la información proporcionada por el ciudadano.**]"
+        with self.assertRaises(Unsupported) as ex:
+            check(bad,0)
+        self.assertEqual(ex.exception.reason,"plantilla")
+        check("Fuente [1].",1)
+        rows=[dict(text="Firmé como deudor solidario.",answer=bad,protocol=10)]
+        history=str(messages("Original",{},rows,"¿Qué falta?",[],""))
+        self.assertIn("deudor solidario",history)
+        self.assertNotIn("insertar",history)
+
+    def test_review_uses_only_declarations(self):
+        from agents.contraste import review_request,validate
+        from agents.assistant import Unsupported
+        from types import SimpleNamespace
+        old=[dict(text="Se corrigió el rol del firmante.",answer="Usted (como arrendatario)")]
+        turn=SimpleNamespace(text="Ordena mi caso",document="",route=False)
+        req,records=review_request(turn,old,{},[],"",None)
+        self.assertNotIn("arrendatario",str(req))
+        self.assertIn(old[0]["text"],records)
+        for reason in ("hechos","gestion","plantilla"):
+            with self.assertRaises(Unsupported):
+                validate(dict(entrega="dialogo",control=reason,ancla=""),records,False)
+        with self.assertRaises(Unsupported):
+            validate(dict(entrega="expediente",control="valido",ancla="contrato de arrendamiento"),records,True)
+        with self.assertRaises(Unsupported) as ex:
+            validate(dict(entrega="expediente",control="valido",ancla=""),records,False)
+        self.assertEqual(ex.exception.reason,"expediente")

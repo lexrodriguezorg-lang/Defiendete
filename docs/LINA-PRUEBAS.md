@@ -81,3 +81,7 @@ Pendiente en el PC real comprobar descarga y apertura del túnel, dos redes exte
 ## 15 · Contratos y persistencia
 
 Pruebas de almacenamiento y validación de campos con datos ficticios. Ficha oculta durante la visita, asignación tras autenticación, segunda actualización sin duplicar caso, edición manual conservada, radicado parcial rechazado, fecha sin respaldo descartada y ausencia de precio inventado. Verificar en Windows la generación del cierre estructurado, la corrección de roles y la calidad de la ruta con el modelo real. Ninguna prueba de contrato demuestra comprensión jurídica.
+
+## 16 · Regresión del formato y la memoria
+
+Se probaron segmentos de la salida reportada, exclusión del texto anterior, conservación de la intervención original, rechazo de anclas ajenas y paso de respuesta libre a cierre según el dictamen. Se amplió la prueba opcional con Ollama para exigir expediente y revisión en el caso ficticio. No se ejecutó esa generación en el entorno de desarrollo, donde no se dispone de Lina. Validar en Windows el tiempo adicional, la fidelidad al relato y la utilidad de la estrategia.

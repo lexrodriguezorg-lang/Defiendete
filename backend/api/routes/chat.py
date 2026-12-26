@@ -15,8 +15,8 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents import expediente
-from agents.assistant import check, Unsupported, misattributed
+from agents import expediente, contraste
+from agents.assistant import check, Unsupported, misattributed, messages
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
@@ -205,6 +205,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if not persona.strip():
                 raise Incomplete
             yield event(progress="Evaluando qué revisar en Gmail…" if mail and mail.explicit else "Preparando respuesta…")
+            previous=[dict(item,answer="") if not item.get("reviewed") or misattributed(item.get("answer","")) else item for item in previous]
             if owner.endswith("@example.invalid"):
                 previous=[dict(item,answer="") if item.get("route") else item for item in previous]
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
@@ -258,6 +259,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     "No atribuyas intenciones. En cierre, indica solo qué falta comprobar o una pregunta decisiva."
                 )
             for attempt in range(2):
+                answer=""
+                draft=service=None
                 try:
                     if cited or route:
                         yield event(progress="Organizando el expediente y la estrategia…" if route else "Comprobando citas…")
@@ -273,9 +276,6 @@ async def generate(turn, owner, card, previous, base, mail=None):
                             answer,service,draft=expediente.build(frame["message"]["content"],hits,previous,turn)
                         else:
                             answer=mail_answer(frame["message"]["content"],hits)
-                        stats["first_visible_ms"]=elapsed()
-                        if not (route and owner.endswith("@example.invalid")):
-                            yield event(delta=answer,progress="")
                     else:
                         pending=answer=""
                         async with c.stream("POST","/api/chat",json=data) as response:
@@ -291,21 +291,17 @@ async def generate(turn, owner, card, previous, base, mail=None):
                                 done=frame.get("done") is True
                                 if done and frame.get("done_reason") not in (None,"stop"):
                                     raise Incomplete
-                                # Hasta tener una oración completa, una afirmación falsa podría salir partida.
-                                cut=max((m.end() for m in re.finditer(r"[.!?](?=\s)|\n",pending)),default=0)
-                                if done: cut=len(pending)
-                                if cut:
-                                    part,pending=pending[:cut],pending[cut:]
-                                    answer+=part
-                                    check(answer,len(hits))
-                                    stats.setdefault("first_visible_ms",elapsed())
-                                    yield event(delta=part)
                                 if done:
+                                    answer=pending
                                     if not answer.strip():raise Incomplete
                                     stats.update(input_tokens=frame.get("prompt_eval_count"),output_tokens=frame.get("eval_count"),
                                                  eval_ns=frame.get("eval_duration"),generation_ms=elapsed())
                                     break
                             else: raise Incomplete
+                    if not cited:
+                        yield event(progress="Contrastando el borrador con tus datos…")
+                        await contraste.review(c,turn,previous,card,hits,answer,draft,stats)
+                        check(answer,len(hits))
                     break
                 except Unsupported as rejection:
                     stats["validation_reason"]=rejection.reason
@@ -319,6 +315,17 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         yield event(mail_status=mail_status,evidence_only=True,progress="")
                         break
                     yield event(reset=True,progress="Revisando el respaldo de la respuesta…")
+                    if not cited:
+                        if rejection.reason=="expediente":
+                            route=True
+                        clean_history=[dict(row,answer="") for row in previous]
+                        prompt=messages(persona,card,clean_history,turn.text,hits,turn.document)
+                        if route:
+                            prompt=expediente.closure_prompt(prompt,clean_history,turn)
+                            data.update(stream=False,format=expediente.schema())
+                        data["messages"]=prompt
+                        data["options"]["temperature"]=0
+                        prompt[0]["content"]+="\nEl borrador no pasó la comprobación de "+rejection.reason+". Descarta supuestos, ejemplos y notas editoriales. Ante información insuficiente señala la incertidumbre."
                     prompt[0]["content"] += (
                         "\nReformula brevemente. Describe únicamente lo respaldado, sin afirmar gestiones propias "
                         "ni acceso a portales. Usa números de fuente válidos y citas literales sin elipsis."
@@ -328,9 +335,10 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=10,route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(protocol=10,reviewed=stats.get("review")=="ok",route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if draft:
                 value["draft"]=draft
+            stats["first_visible_ms"]=elapsed()
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
@@ -338,16 +346,21 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if route and owner.endswith("@example.invalid"):
                 yield event(done=True,route=True,locked=True,revision=turn.revision+1,hits=[],progress="")
                 return
+            if answer:
+                for offset in range(0,len(answer),180):
+                    yield event(delta=answer[offset:offset+180],progress="")
             yield event(done=True,route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."
         if isinstance(exc,Unsupported):
-            detail={"gestion":"La respuesta contenía una gestión o enlace que no se pudo verificar.",
+            detail={"plantilla":"Lina devolvió una plantilla incompleta. No se incorporó al expediente.",
+                    "hechos":"El borrador no coincidía con el relato disponible. No se guardó.",
+                    "control":"No se pudo comprobar el borrador. El expediente no cambió.",
+                    "expediente":"No se pudo completar el cierre estructurado.",
+                    "gestion":"La respuesta contenía una gestión o enlace que no se pudo verificar.",
                     "identidad":"La respuesta atribuía a Lina un cargo sin respaldo.",
                     "referencia":"La respuesta citaba una fuente que no estaba disponible."}.get(exc.reason,"La respuesta carecía de respaldo suficiente.")
-            if mail is None:
-                detail+=" Este envío no incluyó acceso a Gmail."
             detail+=" Tu mensaje sigue en el editor."
         elif isinstance(exc,httpx.HTTPError):
             detail="No se pudo completar la conexión con Lina en Ollama. Revisa el arranque."

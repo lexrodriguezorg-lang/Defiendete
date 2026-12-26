@@ -74,3 +74,7 @@ Mis casos, resumen, estrategia y costo, hechos y fuentes, cronología, tareas y 
 ## 15 · Sin importación para el flujo habitual
 
 El cierre propone título, resumen, preguntas, soportes, un siguiente paso y referencias. Puede incorporar datos literales y hechos fechados si constan en los mensajes o documentos del mismo hilo. No fija plazos ni cambia el estado procesal por inferencia. El panel se abre después de guardar la ruta para una cuenta. Si es una visita se ofrece registro o acceso antes de mostrarla. El botón de importación sigue disponible para expedientes externos.
+
+## 16 · Recuperación de respuestas incompletas
+
+Una respuesta anterior con marcas de plantilla queda plegada al abrir el historial. Reconstruir desde mi relato solicita el cierre del hilo actual. No consulta otras cuentas ni incorpora información de ChatGPT. El contraste comprueba declaración, acciones ofrecidas y posibles sustituciones de caso, sin certificar la veracidad de los hechos. Las citas bibliográficas numéricas se admiten.

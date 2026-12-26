@@ -65,3 +65,7 @@ Usar INICIAR.cmd sin variable de piloto para el expediente propio. En la cuenta 
 ## 15 · Recuperar consultas guardadas
 
 En modo personal iniciar con INICIAR.cmd, usar la cuenta que conserva el historial y retomar el hilo. Para un cierre anterior se ofrece Organizar expediente con Lina. En una consulta sin cierre se puede seguir hablando o pulsar Ver mis próximos pasos. Ninguna migración en lote ni cruce con otros chats. El sistema no puede recuperar conversaciones temporales de un piloto ya apagado.
+
+## 16 · Incidente de sustitución de caso
+
+El usuario recibió un ejemplo de otro asunto con instrucciones de redacción y ofrecimientos sin autorización. El formato observado no es el del cierre de la versión 15. No se dispone de la traza del turno original para determinar qué decisión se tomó ni la versión que lo produjo. Se añadieron decisión inicial, contraste y motivo de rechazo al diagnóstico local sin texto del ciudadano. Sin cambios de modelo ni de Modelfile.

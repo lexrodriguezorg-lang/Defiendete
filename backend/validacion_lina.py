@@ -32,7 +32,7 @@ def run():
     from inventario_lina import inventory
     if os.environ.get("LINA_VALIDATION")!="1":
         raise RuntimeError("Se requiere la base temporal de validación")
-    dest=Path(os.environ["LINA_REPORT"]).parent/("LINA-15-"+uuid.uuid4().hex[:8]+".jsonl")
+    dest=Path(os.environ["LINA_REPORT"]).parent/("LINA-16-"+uuid.uuid4().hex[:8]+".jsonl")
     print("Informe local de prueba:",dest,flush=True)
     failures=[]
     code="CEDRO-"+uuid.uuid4().hex[:6].upper()
@@ -100,6 +100,10 @@ def run():
                 failures.append(["fondo",i,"código ausente"])
             if i==12 and "18" not in answer:
                 failures.append(["fondo",i,"revisar corrección"])
+        closing=ask(0,"fondo","Organiza mi expediente con lo que te conté y presenta la estrategia inicial.")
+        last=read(users[0][0],"fondo",1)[1][0]
+        if not closing or not last.get("draft") or not last.get("reviewed"):
+            failures.append(["fondo","cierre estructurado ausente"])
         for user,thread in [(1,"fondo"),(0,"otro")]:
             if read(users[user][0],thread)[2]:
                 raise RuntimeError("Historial cruzado")

@@ -284,16 +284,16 @@ export default function Caso() {
               {t.document && <details><summary>Documento aportado</summary>{t.document}</details>}</div>
             <div className="ln-answer"><span className="ln-symbol"><Scale/></span>
               <div><strong>Lina</strong>
-                {t.excluded && <p className="ln-alert">Esta respuesta se excluyó del contexto por una atribución dudosa.</p>}
+                {t.excluded && <p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
-                {t.locked?<section className="ln-route">
+                {t.excluded?<details><summary>Ver respuesta descartada</summary><Reply text={t.answer}/></details>:t.locked?<section className="ln-route">
                   <strong>Tu orientación inicial está lista</strong>
                   <p>Guarda la consulta para ver la estrategia preliminar y revisar el alcance y el costo del apoyo disponible. Sin compromiso de pago.</p>
                   {i===turns.length-1&&!pending&&<button className="ln-review" disabled={locked} onClick={()=>{setAccessError('');setGate({mode:'register',thread})}}>Ver estrategia y costo</button>}
                 </section>:t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
                   <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
                   <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
-                {t.route && !t.locked && <section className="ln-route">
+                {t.route && !t.locked && !t.excluded && <section className="ln-route">
                   <strong>¿Te quedó claro el siguiente paso?</strong>
                   <div>{[true,false].map(v=><button key={String(v)} disabled={locked} aria-pressed={t.evaluation?.useful===v} onClick={()=>evaluate(t,{useful:v})}>{v?'Sí':'Todavía no'}</button>)}</div>
                   {t.evaluation?.useful===false && <small>Puedes seguir conversando aquí y aclarar lo que te falta.</small>}
@@ -327,7 +327,7 @@ export default function Caso() {
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
-        {turns.length>0 && !pending && !draft && !doc && (!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
+        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}

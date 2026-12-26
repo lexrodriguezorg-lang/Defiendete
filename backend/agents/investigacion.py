@@ -278,7 +278,7 @@ def select(pool, refs):
 
 def scope_request(turn):
     # Esta decisión se toma antes de revelar el expediente al modelo.
-    actions=["conversar","evaluar_contexto"]
+    actions=["conversar","evaluar_contexto","preparar_expediente"]
     mail_rule=""
     if os.getenv("LINA_PILOTO")!="1":
         actions.append("solicitar_gmail")
@@ -288,6 +288,7 @@ def scope_request(turn):
                       "properties":{"accion":{"type":"string","enum":actions}}},
             "messages":[{"role":"system","content":f"""Decide qué necesita el mensaje actual, sin contestarlo.
 conversar: interacción social, presentación o conversación independiente. No retomes otros asuntos.
+preparar_expediente: solicita organizar su caso, preparar la estrategia o entregar los próximos pasos a partir del relato. Es el cierre estructurado, nunca una plantilla de texto.
 evaluar_contexto: requiere entender un caso, recordar algo, investigar, leer un documento o resolver una referencia ambigua.
 {mail_rule}
 Decide por el significado del mensaje. Si la persona ya aporta el texto para analizar, evalúa el contexto."""},
@@ -315,7 +316,9 @@ async def investigate(client, persona, card, previous, turn, stats, mail=None):
     trace, pool, seen = [], [], set()
     if (mail is None or not mail.explicit) and not turn.document and not turn.route:
         scope=await decide_scope(client,turn,stats)
-        if scope=="solicitar_gmail" and mail is not None:
+        if scope=="preparar_expediente":
+            stats["orientation"]=True
+        elif scope=="solicitar_gmail" and mail is not None:
             # Solo el modelo decide si necesita consultar el buzón.
             mail.explicit=True
         elif scope!="evaluar_contexto":
@@ -330,6 +333,11 @@ async def investigate(client, persona, card, previous, turn, stats, mail=None):
     reconsider=False
     for step in range(limit+1):
         request=planning_request(card,previous,turn,docs,trace,pool,step==limit,mail)
+        if turn.route or stats.get("orientation"):
+            request["messages"][0]["content"]+="\nSe solicita cerrar el expediente. Usa las fuentes pertinentes disponibles. Si falta un dato, identifícalo en el cierre provisional. No pidas acceso al buzón para ordenar el relato."
+            options=request["format"]["properties"]["tool"]["enum"]
+            if "solicitar_gmail" in options:
+                options.remove("solicitar_gmail")
         if reconsider:
             request["messages"][0]["content"]+="\nLa selección anterior no incluía texto de Gmail. Decide si conviene abrir un mensaje disponible o incluir una referencia pertinente ya leída. Si nada sirve, finaliza sin referencias."
         frame=(await client.post("/api/chat",json=request)).raise_for_status().json()
@@ -341,6 +349,8 @@ async def investigate(client, persona, card, previous, turn, stats, mail=None):
             stats[key]=stats.get(key,0)+(frame.get(field) or 0)
         try:
             action=validated(frame["message"]["content"],available(docs,previous,trace,step==limit,mail),mail)
+            if (turn.route or stats.get("orientation")) and action.tool=="solicitar_gmail":
+                raise ValueError("Operación no habilitada en el cierre")
         except (TypeError,ValueError):
             trace.append({"tool":"rechazada","estado":"Formato inválido"})
             break
