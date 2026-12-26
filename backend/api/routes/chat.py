@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents import expediente, contraste
-from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_question, role_check
+from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_recovery, role_check
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
@@ -292,7 +292,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         if frame.get("done_reason") not in ("stop",None):
                             raise Unsupported
                         if recovering:
-                            answer=read_question(frame["message"]["content"])
+                            answer=read_recovery(frame["message"]["content"])
                         elif route:
                             answer,service,draft=expediente.build(frame["message"]["content"],hits,previous,turn)
                         else:
@@ -350,10 +350,10 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         if not route:
                             recovering=True
                             data.update(stream=False,messages=recovery_prompt(clean_history,turn),
-                                        format={"type":"object","required":["pregunta"],
+                                        format={"type":"object","required":["respuesta"],
                                                 "additionalProperties":False,
-                                                "properties":{"pregunta":{"type":"string","maxLength":222}}})
-                            data["options"]["num_predict"]=140
+                                                "properties":{"respuesta":{"type":"string","maxLength":360}}})
+                            data["options"]["num_predict"]=180
                             continue
                         prompt=messages(persona,card,clean_history,turn.text,hits,turn.document)
                         prompt=expediente.closure_prompt(prompt,clean_history,turn)

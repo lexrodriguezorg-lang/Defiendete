@@ -42,3 +42,21 @@ class Roles(unittest.TestCase):
         for req in (a.messages("",{},[],"Consulta",[],""), a.direct_messages("","Hola"),
                     a.recovery_prompt([],SimpleNamespace(text="Consulta"))):
             self.assertIn("Tutea",req[0]["content"])
+
+    def test_solicitante_empleo_y_supuestos(self):
+        story=["Irene pidió el préstamo al fondo de Acme. Solo ella trabajó allí.",
+               "Yo firmé como deudor solidario. Junio es una suposición mía y no sé si existe denuncia penal."]
+        for case in ("Tú pediste el préstamo.", "Irene fue tu codeudora.", "¿Trabajaste allí?",
+                     "¿Trabajaste en Acme?", "En junio será la próxima audiencia.",
+                     "La denuncia penal en tu contra ya existe.", "No hay denuncia penal."):
+            with self.subTest(case=case), self.assertRaises(a.Unsupported):
+                a.role_check(case,story)
+        for case in ("¿Trabajaste en otro lugar?", "¿Qué firmaste como deudor solidario?",
+                     "Falta verificar si hay una denuncia penal.", "Tú no pediste el préstamo.",
+                     "Junio es una hipótesis. No sabemos si habrá audiencia."):
+            a.role_check(case,story)
+        corrected=story+["Yo también trabajé allí. Los dos pedimos el préstamo.",
+                         "Me citaron a la audiencia de junio. Confirmé que existe denuncia penal."]
+        a.role_check("Tú pediste el préstamo. En junio será la audiencia. Hay denuncia penal.",corrected)
+        with self.assertRaises(a.Unsupported):
+            a.role_check(self.summary,story,{**self.draft,"title":"Irene fue tu codeudora"})

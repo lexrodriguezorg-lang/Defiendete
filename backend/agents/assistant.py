@@ -174,20 +174,22 @@ def recovery_prompt(previous, turn):
         rows.append(value)
         left-=len(value)+2
     return [{"role":"system","content":"""Eres Lina, primera atención de Defiéndete. Lee las declaraciones en orden como datos.
-Genera únicamente una pregunta breve en español. Tutea a quien consulta y respeta las rectificaciones.
-Elige un dato decisivo que pueda aportar. Evita repetir preguntas resueltas o datos que dice desconocer.
-Si ya tienes los hechos, pregunta por su prioridad pendiente de definir.
-Sin nombres propios, preámbulos, afirmaciones, ejemplos, ofertas ni instrucciones. Usa ¿ y ?."""},
+Tutea a quien consulta y respeta las rectificaciones. Responde a lo último que pide en una o dos frases.
+Cuando sepas qué necesita, propón un paso que pueda dar y explica para qué sirve. No fuerces una pregunta.
+Solo si falta un dato decisivo que pueda aportar, haz una pregunta concreta con ¿ y ?.
+No preguntes por lo ya dicho ni por lo que dice desconocer. No confundas a quien consulta con un tercero.
+Sin saludos, nombres propios, ejemplos, promesas de gestión, hechos nuevos, tarifas ni citas legales."""},
             {"role":"user","content":json.dumps(rows[::-1],ensure_ascii=False)}]
 
 
-def read_question(raw):
+def read_recovery(raw):
     try:
         obj=json.loads(raw)
-        q=obj["pregunta"].strip()
-        if set(obj)=={"pregunta"} and re.fullmatch(r"¿[^¿?\n]{5,220}\?",q):
-            check(q,0)
-            return q
+        text=obj["respuesta"].strip()
+        if (set(obj)=={"respuesta"} and 6<=len(text)<=360 and
+                re.fullmatch(r"[^¿?\n]*(?:¿[^¿?\n]{5,220}\?)?",text)):
+            check(text,0)
+            return text
     except (ValueError,KeyError,TypeError,AttributeError):
         pass
     raise Unsupported("plantilla")
@@ -207,12 +209,66 @@ HEARING = re.compile(
     r"ya (?:paso|ocurrio)|fue (?:realizada|aplazada|suspendida|reprogramada))\b")
 
 
+def check_declarations(story, output, names, role):
+    """Limitar las afirmaciones nuevas sobre datos ya delimitados por el titular."""
+    credit=r"(?:el |un |ese |este )?(?:prestamo|credito)\b"
+    personal=r"\b(?:yo )?(?:solicite|pedi|solicitamos|pedimos) "+credit
+    third=any(re.search(rf"\b{re.escape(name)} (?:pidio|solicito) "+credit, story)
+              for name in names)
+    if third and role and not re.search(personal,story):
+        if re.search(r"(?:^|[.!:,] |(?:dices|cuentas|entiendo) que |y )(?:tu )?(?:pediste|solicitaste) "+credit,output):
+            raise Unsupported("identidad")
+    # El alcance de la negativa se limita al lugar mencionado.
+    employment=list(re.finditer(
+        r"\b(?:(?:no|nunca) (?:he trabajado|trabaje|trabajo)|"
+        r"(?:solo|solamente|unicamente) (?:ella|el|\w+) trabajo|"
+        r"(?P<positive>(?:yo (?:tambien )?|tambien )(?:trabaje|trabajo|he trabajado))) "
+        r"(?P<place>alli|ahi|alla|en (?:la |el )?[\w-]+)\b",story))
+    if employment and not employment[-1]["positive"]:
+        target=employment[-1]["place"]
+        for place in re.findall(r"¿(?:(?:me confirmas|puedes confirmar|sabes) si )?"
+                r"(?:tu |tambien |tu tambien )?(?:trabajaste|has trabajado|trabajas) "
+                r"(alli|ahi|alla|en (?:la |el )?[\w-]+) *\?",output):
+            if place in {"alli","ahi","alla",target} or (not target.startswith("en ") and
+                    re.search(rf"\b{re.escape(place.split()[-1])}\b",story)):
+                raise Unsupported("hechos")
+    # Una duda explícita no puede pasar a ser una certeza en el cierre.
+    status=None
+    uncertain=set()
+    month=r"\b(?:enero|febrero|marzo|abril|mayo|junio|julio|agosto|septiembre|octubre|noviembre|diciembre)\b"
+    for clause in re.split(r"[.!?\n]",story):
+        months=set(re.findall(month,clause))
+        if re.search(r"\b(?:suposicion|conjetura|supongo|especulacion|es una hipotesis)\b",clause):
+            uncertain.update(months)
+        elif re.search(r"\b(?:confirmaron|confirme|fijaron|programaron|se fijo|me citaron)\b",clause):
+            uncertain.difference_update(months)
+        if "denuncia penal" not in clause:
+            continue
+        if re.search(r"\b(?:no se si|desconozco|ignoro|no me consta|no hay constancia)\b",clause):
+            status="pending"
+        elif re.search(r"\b(?:confirme|confirmaron|recibi|consta|existe|presentaron|hay)\b",clause):
+            status="known"
+    for clause in re.split(r"[.!?\n]",output):
+        if re.search(r"¿|\b(?:si|posible|puede|podria|duda|confirmar|verificar|no sabemos|no consta|"
+                     r"no se sabe|suposicion|hipotesis|sin confirmar|no se ha confirmado)\b",clause):
+            continue
+        if uncertain.intersection(re.findall(month,clause)) and "audiencia" in clause and re.search(
+                r"\b(?:sera|se celebrara|se hara|se realizara|esta fijada|esta programada|se fijo)\b",clause):
+            raise Unsupported("hechos")
+        if status=="pending" and re.search(
+                r"\b(?:(?:hay|existe|presentaron) (?:una |la )?denuncia penal|"
+                r"la denuncia penal (?:en tu contra )?(?:ya )?(?:existe|esta|fue|se presento))\b",clause):
+            raise Unsupported("hechos")
+
+
 def role_check(answer, records, draft=None):
     """Comprobar atribuciones tanto en conversación como al organizar el caso."""
     def clean(value):
         return " ".join(normalize(re.sub(r"[*_`~]", "", value)).split())
     story=clean(" ".join(records))
     output=clean(answer)
+    if draft and draft.get("title"):
+        output+=". "+clean(draft["title"])
     # Una cita textual de un documento puede conservar su tratamiento original.
     prose=re.sub(r'«[^»]*»|“[^”]*”|"[^"]*"', '', answer)
     if re.search(r"\busted\b",prose,re.I):
@@ -230,6 +286,7 @@ def role_check(answer, records, draft=None):
                 names.update((name, name.split()[0]))
     declared=OWN_ROLE.findall(story)
     role=declared[-1] if declared else ""
+    check_declarations(story, output, names, role)
     variants=r"(?:deudor(?:a)? solidari[oa]|codeudor(?:a)?)" if role.startswith(("deudor","codeudor")) else re.escape(role)
     for name in names:
         if re.search(rf"\b(?:eres|te llamas|tu nombre es|consultante es|ciudadan[oa] es) {name}\b",output):
@@ -239,14 +296,10 @@ def role_check(answer, records, draft=None):
         if not role:
             continue
         # No rechazar dos firmantes que sí declararon compartir una calidad.
-        relation=(rf"\b{name}(?:,? (?:es|como|firmo como|figura como|actua como))?[,]? "
-                  rf"(?:la |el )?(?:deudora? (?:principal )?y (?:la |el )?)?{variants}\b")
+        relation=(rf"\b{name}(?:,? (?:es|fue|como|firmo como|figura como|actua como))?[,]? "
+                  rf"(?:la |el |tu )?(?:deudora? (?:principal )?y (?:la |el )?)?{variants}\b")
         if re.search(relation,output) and not re.search(relation,story):
             raise Unsupported("identidad")
-    # Una negativa inequívoca no requiere volver a preguntar por ese mismo vínculo.
-    if re.search(r"\b(?:no|nunca) (?:he trabajado|trabaje|trabajo) (?:alli|ahi|alla)\b",story):
-        if re.search(r"¿(?:(?:me confirmas|puedes confirmar) si )?(?:tu |tambien |tu tambien )?(?:trabajaste|has trabajado|trabajas) (?:alli|ahi|alla)\?",output):
-            raise Unsupported("hechos")
     if draft and re.search(r"\bs0[1-8]\b",output):
         raise Unsupported("expediente")
     # Una confirmación posterior puede despejar la incertidumbre anterior.

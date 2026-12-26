@@ -30,13 +30,14 @@ class Dialogo(unittest.IsolatedAsyncioTestCase):
         self.assertNotIn("Entiendo, Marta",str(closure))
 
     def test_pregunta(self):
-        for q in ("¿Qué pasó? ¿Cómo?", "¿Ya consulté el juzgado?", "¿Qué dice [documento]?", "Texto libre"):
+        for q in ("¿Qué pasó? ¿Cómo?", "¿Ya consulté el juzgado?", "¿Qué dice [documento]?", "¿Sin cierre"):
             with self.assertRaises(assistant.Unsupported):
-                assistant.read_question(json.dumps({"pregunta":q}))
+                assistant.read_recovery(json.dumps({"respuesta":q}))
+        with self.assertRaises(assistant.Unsupported):
+            assistant.read_recovery(json.dumps({"pregunta":"Texto libre"}))
 
-    async def ensayo(self,control):
+    async def ensayo(self,control,question="¿Qué información tienes sobre la última actuación?"):
         from api.routes import chat
-        question="¿Qué información tienes sobre la última actuación?"
         def transport(req):
             if req.url.path=="/api/show":
                 return httpx.Response(200,json=dict(details=dict(family="gemma3"),system="Lina"))
@@ -45,11 +46,11 @@ class Dialogo(unittest.IsolatedAsyncioTestCase):
             data=json.loads(req.content)
             if data["stream"]:
                 value="Entiendo, Marta. Gracias."
-            elif "pregunta" in data["format"]["required"]:
+            elif "respuesta" in data["format"]["required"]:
                 self.assertIn("Marta solicitó",str(data))
                 self.assertIn("No soy Marta",str(data))
                 self.assertNotIn("Entiendo, Marta",str(data))
-                value=json.dumps(dict(pregunta=question))
+                value=json.dumps(dict(respuesta=question))
             else:
                 value=json.dumps(dict(control=control))
             return httpx.Response(200,json=dict(model="lina",done=True,message=dict(content=value)))
@@ -66,6 +67,9 @@ class Dialogo(unittest.IsolatedAsyncioTestCase):
 
     async def test_recuperar(self):
         await self.ensayo("valido")
+
+    async def test_recuperar_sin_pregunta_forzada(self):
+        await self.ensayo("valido","Revisa la copia del documento que firmaste para identificar en qué calidad apareces.")
 
     async def test_no_publicar_rechazo(self):
         await self.ensayo("hechos")
