@@ -70,3 +70,7 @@ Portada propia de Lina con el lema de Defiéndete, orientación gratuita, privac
 ## 14 · Espacio del ciudadano
 
 Mis casos, resumen, estrategia y costo, hechos y fuentes, cronología, tareas y plazos, documentos, reanudación del chat por caso y revisión profesional local. La cronología distingue hechos declarados de constancias registradas y alimenta la ficha de Lina. Los plazos se registran con fuente. No se calculan términos ni se envían notificaciones. El alcance se presenta si Lina selecciona un servicio del catálogo. Sin precio autorizado se informa que la tarifa sigue pendiente. La vista de documentos muestra los vinculados al caso. La importación de organización añade casos sin sustituir el expediente y no transporta originales ni conversaciones.
+
+## 15 · Sin importación para el flujo habitual
+
+El cierre propone título, resumen, preguntas, soportes, un siguiente paso y referencias. Puede incorporar datos literales y hechos fechados si constan en los mensajes o documentos del mismo hilo. No fija plazos ni cambia el estado procesal por inferencia. El panel se abre después de guardar la ruta para una cuenta. Si es una visita se ofrece registro o acceso antes de mostrarla. El botón de importación sigue disponible para expedientes externos.

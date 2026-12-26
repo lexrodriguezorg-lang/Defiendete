@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents import orientacion
+from agents import expediente
 from agents.assistant import check, Unsupported, misattributed
 from api.routes.auth import get_current_user
 from config import get_settings
@@ -84,6 +84,8 @@ def save(owner, case, revision, request, value):
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         scope(db,owner,case)
+        if value.get("draft") and not owner.endswith("@example.invalid"):
+            expediente.update(db,owner,case,value)
         db.execute("INSERT INTO lina_turns VALUES(?,?,?,?,?)",
                    (owner,case,revision+1,request,seal(value)))
 
@@ -105,6 +107,10 @@ def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
     for item in turns:
         item.pop("research",None)
+        item.pop("managed",None)
+        draft=item.pop("draft",None)
+        if draft:
+            item["organized"]=True
         if owner.endswith("@example.invalid") and item.get("route"):
             text,request=item["text"],item["request"]
             item.clear()
@@ -239,10 +245,10 @@ async def generate(turn, owner, card, previous, base, mail=None):
             cited = [i for i,h in enumerate(hits,1) if direct_mail(h)]
             evidence_only=False
             route=bool(turn.route or stats.get("orientation")) and not cited
-            service=None
+            service=draft=None
             if route:
-                data.update(stream=False,format=orientacion.schema())
-                prompt[0]["content"]+="\n"+orientacion.instruction()
+                prompt=expediente.closure_prompt(prompt,previous,turn)
+                data.update(stream=False,format=expediente.schema(),messages=prompt)
             if cited:
                 data.update(stream=False,format=mail_schema(cited))
                 prompt[0]["content"] += (
@@ -254,7 +260,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             for attempt in range(2):
                 try:
                     if cited or route:
-                        yield event(progress="Preparando tu ruta…" if route else "Comprobando citas…")
+                        yield event(progress="Organizando el expediente y la estrategia…" if route else "Comprobando citas…")
                         frame=(await c.post("/api/chat",json=data)).raise_for_status().json()
                         if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done")
                             or frame.get("message",{}).get("tool_calls") or frame.get("error")):
@@ -264,7 +270,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         if frame.get("done_reason") not in ("stop",None):
                             raise Unsupported
                         if route:
-                            answer,service=orientacion.parse(frame["message"]["content"],hits)
+                            answer,service,draft=expediente.build(frame["message"]["content"],hits,previous,turn)
                         else:
                             answer=mail_answer(frame["message"]["content"],hits)
                         stats["first_visible_ms"]=elapsed()
@@ -323,6 +329,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
             except Exception:
                 pass
             value=dict(protocol=10,route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            if draft:
+                value["draft"]=draft
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
@@ -330,7 +338,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if route and owner.endswith("@example.invalid"):
                 yield event(done=True,route=True,locked=True,revision=turn.revision+1,hits=[],progress="")
                 return
-            yield event(done=True,route=route,service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
+            yield event(done=True,route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."

@@ -61,3 +61,7 @@ Compartir en privado la línea completa que aparece debajo de ENLACE PARA COMPAR
 ## 14 · 26 de diciembre
 
 Usar INICIAR.cmd sin variable de piloto para el expediente propio. En la cuenta personal, abrir Mis casos e Incorporar expediente para añadir la ficha privada. Nunca incorporarla al piloto por invitación. La versión 14 reutiliza la portada de Defiéndete y reserva el panel de gestión para la cuenta. No se cambió el dominio. Al reiniciar el piloto con el comando del apartado 13 se genera otra invitación. Compartirla completa. La sesión anterior del piloto no es recuperable al cerrarlo.
+
+## 15 · Recuperar consultas guardadas
+
+En modo personal iniciar con INICIAR.cmd, usar la cuenta que conserva el historial y retomar el hilo. Para un cierre anterior se ofrece Organizar expediente con Lina. En una consulta sin cierre se puede seguir hablando o pulsar Ver mis próximos pasos. Ninguna migración en lote ni cruce con otros chats. El sistema no puede recuperar conversaciones temporales de un piloto ya apagado.

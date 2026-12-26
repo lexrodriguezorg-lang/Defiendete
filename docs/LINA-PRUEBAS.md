@@ -77,3 +77,7 @@ Pendiente en el PC real comprobar descarga y apertura del túnel, dos redes exte
 ## 14 · 26 de diciembre
 
 73 pruebas de backend, cinco del actualizador y tres del flujo NDJSON. Se cubrieron acceso anticipado, rechazo de hilo ajeno, contraseña errada, ocultación del servicio, revocación de visita y dos transferencias a una cuenta sin perder el primer caso. Compilación React y navegación en 375 y 1300 px con servidor local de pruebas en los dos modos. Se usó una marca de cierre sin respuesta para probar registro, recarga y acceso al panel. En modo personal se probó la importación aditiva. La portada envió el primer mensaje a FastAPI y conservó el texto al no encontrar Ollama. No se generaron respuestas simuladas ni se validó Gemma o el enlace externo desde este entorno.
+
+## 15 · Contratos y persistencia
+
+Pruebas de almacenamiento y validación de campos con datos ficticios. Ficha oculta durante la visita, asignación tras autenticación, segunda actualización sin duplicar caso, edición manual conservada, radicado parcial rechazado, fecha sin respaldo descartada y ausencia de precio inventado. Verificar en Windows la generación del cierre estructurado, la corrección de roles y la calidad de la ruta con el modelo real. Ninguna prueba de contrato demuestra comprensión jurídica.

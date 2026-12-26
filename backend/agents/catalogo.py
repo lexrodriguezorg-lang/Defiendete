@@ -7,3 +7,6 @@ CATALOGO={
 'S06':('Preparación documental','Escritos definidos tras revisión especializada'),
 'S07':('Seguimiento','Actualización y alertas según alcance contratado'),
 'S08':('Asistencia profesional','Vinculación con abogado, cotización independiente')}
+
+# Solo importes unitarios en COP aprobados por Dirección, identificados por código.
+TARIFAS_COP = {}

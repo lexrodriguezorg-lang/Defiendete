@@ -47,6 +47,7 @@ def current(request):
 
 
 def transfer(source, target, thread):
+    from agents import expediente
     from api.routes import chat, workspace
     from api.routes.workspace import now
     if not source.endswith("@example.invalid") or source==target:
@@ -66,8 +67,16 @@ def transfer(source, target, thread):
         # No importar metadatos ni supuestas pruebas enviadas por una sesión anónima.
         statements=[t["text"] for t in (unseal(row["payload"]) for row in rows) if not t.get("route_requested")]
         title=card["title"].strip()[:100] or "Mi consulta"
-        value["processes"].append(workspace.Process(id=new_id,title=title,
-            summary="\n".join(statements)[:15000]).model_dump())
+        record=workspace.Process(id=new_id,title=title).model_dump()
+        last=unseal(rows[-1]["payload"])
+        if last.get("draft"):
+            last["managed"]=expediente.apply(record,last["draft"],original_title=title)
+            db.execute("UPDATE lina_turns SET payload=? WHERE owner=? AND thread=? AND seq=?",
+                       (seal(last),source,thread,rows[-1]["seq"]))
+        else:
+            # Compatibilidad con cierres anteriores a la versión 15.
+            record["summary"]="\n".join(statements)[:15000]
+        value["processes"].append(record)
         rev=(existing["revision"] if existing else 0)+1
         value["revision"]=rev
         payload=seal(value)

@@ -1,7 +1,7 @@
 """Cierre de primera atención. El catálogo define servicios, nunca precios."""
 import json
 from agents.assistant import check, Unsupported
-from agents.catalogo import CATALOGO
+from agents.catalogo import CATALOGO, TARIFAS_COP
 
 FIELDS={"situacion":"Lo que entendí","pendiente":"Qué falta confirmar",
         "paso":"Qué puedes hacer ahora","soportes":"Qué conviene reunir"}
@@ -42,6 +42,9 @@ def parse(raw,hits):
         if code!="ninguno":
             name,deliverable=CATALOGO[code]
             service={"code":code,"name":name,"deliverable":deliverable}
+            price=TARIFAS_COP.get(code)
+            if type(price) is int and price>=0:
+                service["price_cop"]=price
         return "\n\n".join(sections),service
     except (TypeError,ValueError,KeyError) as exc:
         raise Unsupported from exc

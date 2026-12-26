@@ -41,11 +41,12 @@ export default function Seguimiento({data,item:p,select,tab,go,children,busy,edi
   const strategy=<section className="dd-card dd-strategy">
     <div className="dd-row"><h2>Tu estrategia inicial</h2><Scale size={20}/></div>
     {issue?<p role="alert">{issue}</p>:!log?<p>Cargando orientación…</p>:route?<>
+      {route.organized&&<p>Expediente preparado por Lina a partir de esta conversación. Revisa el <button onClick={()=>go('inicio')}>resumen del caso</button> y corrige cualquier dato en Hechos y fuentes.</p>}
       <Reply text={route.answer}/>
       {!!route.hits?.length&&<details><summary>Fuentes de esta orientación ({route.hits.length})</summary>
         {route.hits.map((h,i)=><p key={i}><b>[{i+1}] {h.source}</b> · {h.text}</p>)}</details>}
       <hr/><h3>Alcance y costo</h3><p>Primera orientación · Gratuita</p>
-      {service?<><strong>{service.name}</strong><p>{service.deliverable}</p><p>Precio pendiente de tarifa autorizada. No se ha contratado ningún servicio.</p></>:<p>No hay un servicio adicional cotizado.</p>}
+      {service?<><strong>{service.name}</strong><p>{service.deliverable}</p><p>{Number.isSafeInteger(service.price_cop)?new Intl.NumberFormat('es-CO',{style:'currency',currency:'COP',maximumFractionDigits:0}).format(service.price_cop)+' COP':'Precio pendiente de tarifa autorizada.'} No se ha contratado ningún servicio.</p></>:<p>No hay un servicio adicional cotizado.</p>}
       <Link to={chat}>Revisar la conversación y valorar la orientación <ArrowRight/></Link>
     </>:<><p>Todavía no hay una ruta guardada. Revisa el contexto con Lina y elige «Ver mis próximos pasos».</p><Link to={chat}>Consultar con Lina <ArrowRight/></Link></>}
   </section>

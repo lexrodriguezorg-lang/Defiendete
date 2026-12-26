@@ -20,7 +20,11 @@ export default function Caso() {
     const values=Object.fromEntries(new FormData(e.currentTarget))
     setSigning(true);setAccessError('')
     const result=await claim({...values,mode:gate.mode,thread:gate.thread})
-    if(result.ok){setGate(null);navigate('/dashboard/usuario'+(result.thread?'?caso='+encodeURIComponent(result.thread):''),{replace:true})}
+    if(result.ok){
+      setGate(null)
+      navigate(result.thread?'/dashboard/usuario?caso='+encodeURIComponent(result.thread):'/caso',{replace:true})
+      setSigning(false)
+    }
     else {setAccessError(result.error);setSigning(false)}
   }
   const location = useLocation()
@@ -192,7 +196,12 @@ export default function Caso() {
           return
         }
         clearDraft();setTurns([...turns,current]);setDoc(null)
-        if(created)navigate('/caso?actuacion='+encodeURIComponent(id),{replace:true})
+        if(current.locked){
+          setAccessError('')
+          setGate({mode:'register',thread:id})
+        }else if(current.organized){
+          navigate('/dashboard/usuario?caso='+encodeURIComponent(id),{replace:true})
+        }else if(created)navigate('/caso?actuacion='+encodeURIComponent(id),{replace:true})
       }
     }catch(e){
       if(signal.aborted)return
@@ -226,14 +235,14 @@ export default function Caso() {
     {user.guest && <dialog className="access14" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
       <button type="button" className="ln-close" disabled={signing} onClick={()=>setGate(null)} aria-label="Cerrar"><X/></button>
       <h2>{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
-      <p>{gate?.thread?'Tu conversación y la ruta inicial quedarán juntas en tu panel. La orientación es gratuita.':'Recupera tus consultas guardadas. La conversación temporal no se añadirá.'}</p>
+      <p>{gate?.thread?'Lina organizó tu caso. Entra para guardar la conversación y ver la estrategia preliminar. La orientación es gratuita. El costo de otros servicios depende de las tarifas autorizadas.':'Retoma la conversación que guardaste en tu cuenta.'}</p>
       {pilot&&<small>Cuenta temporal hasta apagar el piloto. Usa datos ficticios y una contraseña exclusiva.</small>}
       <form onSubmit={enter}>
         {gate?.mode==='register'&&<label>Nombre o alias<input name="nombre" autoComplete="nickname" maxLength={100} required/></label>}
         <label>Correo {pilot?'de prueba':''}<input type="email" name="email" placeholder={pilot?'alias@example.org':''} required autoComplete="email"/></label>
         <label>Contraseña<input type="password" name="password" placeholder="Mínimo 10 caracteres" required minLength={10} autoComplete={gate?.mode==='login'?'current-password':'new-password'}/></label>
         {accessError&&<span role="alert">{accessError}</span>}
-        <button disabled={signing} className="ln-review">{signing?'Abriendo…':gate?.mode==='register'?'Crear cuenta y abrir mi panel':'Abrir mi panel'}</button>
+        <button disabled={signing} className="ln-review">{signing?'Abriendo…':gate?.mode==='register'?'Crear cuenta y abrir mi panel':gate?.thread?'Abrir mi panel':'Retomar mis consultas'}</button>
       </form>
       {gate?.thread&&<button disabled={signing} onClick={()=>{setAccessError('');setGate({...gate,mode:gate.mode==='login'?'register':'login'})}}>{gate.mode==='login'?'Crear una cuenta':'Ya tengo cuenta'}</button>}
     </dialog>}
@@ -318,7 +327,7 @@ export default function Caso() {
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
-        {turns.length>0 && !pending && !draft && !doc && !turns.at(-1).route && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>Ver mis próximos pasos <ArrowUp/></button>}
+        {turns.length>0 && !pending && !draft && !doc && (!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
