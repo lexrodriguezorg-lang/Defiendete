@@ -272,7 +272,7 @@ export default function DashboardUsuario() {
                   </div>
                 )}
                 {tab === "pruebas" && <div className="exp-pane">
-                  <p>En la prueba puedes anotar las referencias de tus documentos en Hechos y fuentes. Usa únicamente datos ficticios.</p>
+                  <p>Anota las referencias de tus documentos en Hechos y fuentes.</p>
                   <button onClick={()=>setTab("resumen")}>Revisar hechos y fuentes</button>
                 </div>}
   </div>

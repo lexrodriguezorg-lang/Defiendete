@@ -45,6 +45,7 @@
 .w20-user section{display:grid;position:absolute;bottom:calc(100% - 25px);left:0;right:0;padding:7px;background:#20292e;border:1px solid #354046;border-radius:9px;box-shadow:0 6px 24px #0003}
 .w20-user section :is(button,a){color:#ecf1f4;border-radius:6px;justify-content:flex-start;padding:10px}
 .w20-user section :is(button,a):hover{background:#303b40}
+.w20-user section>small{display:block;padding:9px 10px 3px;font-size:12px;line-height:1.45;color:#bbc9cf;border-top:1px solid #354046}
 .w22-bar{background:white;border-bottom:1px solid var(--line)}
 .w22-bar>.w20-width{min-height:65px}
 .w22-path{gap:12px;font-size:13px;font-weight:600}

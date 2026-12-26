@@ -6,6 +6,7 @@ import {bridgeFetch as fetch} from '../bridge'
 import {useAuth} from '../context/AuthContext'
 import Ficha from './Ficha'
 import {Reply} from './Caso'
+import {newerInput} from './conversacion'
 import Logo from '../components/ui/Logo'
 import {closed,getCases,dateOrder,candidates,dayText,unfinished,today} from './expediente20'
 import './Seguimiento.css'
@@ -117,14 +118,21 @@ function Timeline({items,pick}){
 function Strategy({group,source,choose,log,issue,go}){
   const turns=log?.id===source.id?log.turns:null
   const latest=turns?.filter(t=>t.route).at(-1)
-  const valid=latest&&!latest.excluded&&!latest.unverified_mail&&latest.answer
+  const previous=latest&&newerInput(turns,turns.lastIndexOf(latest))
+  const valid=latest&&!previous&&!latest.excluded&&!latest.unverified_mail&&latest.answer
   const service=valid&&latest.service
   const broken=valid&&source.actions.some(a=>unfinished(a.title))
   return <>
     <h2>Orientación inicial</h2>
     {group.length>1&&<label className="w20-pick">Consulta de origen<select value={source.id} onChange={e=>choose(e.target.value)}>{group.map(x=><option key={x.id} value={x.id}>{x.title}</option>)}</select></label>}
     {source.kind==='linked'&&<p className="w20-info">Esta consulta tiene el mismo radicado. Su contenido se conserva aparte de la ficha principal.</p>}
-    {issue?<p role="alert">{issue}</p>:!turns?<p role="status">Leyendo la consulta…</p>:valid?<>
+    {issue?<p role="alert">{issue}</p>:!turns?<p role="status">Leyendo la consulta…</p>:previous?<>
+      <p className="w20-info">La orientación anterior no incluye tus últimos mensajes. Puedes actualizarla desde la conversación.</p>
+      <div className="w20-note"><small>Ficha actual del expediente</small>
+        <p>{source.summary}</p>
+        {source.actions.filter(a=>!closed(a)).slice(0,1).map(a=><p key={a.id}><strong>Siguiente tarea</strong><br/>{a.title}</p>)}
+      </div>
+    </>:valid?<>
       {broken&&<p role="alert" className="w20-info">El cierre está incompleto. Revisa el chat antes de tomar decisiones.</p>}
       <div className="w20-note"><small>Orientación generada por IA</small><Reply text={latest.answer}/></div>
       {!!latest.hits?.length&&<details><summary>Fuentes de la orientación ({latest.hits.length})</summary>{latest.hits.map((h,i)=><p key={i}>[{i+1}] {h.source} · {h.text}</p>)}</details>}
@@ -203,12 +211,13 @@ export default function Seguimiento({data,item:p,thread,select,tab,go,children,b
         <button key={k} aria-current={!listing&&key===k?'page':undefined} onClick={()=>switchTo(k)}><Icon/>{title}</button>)}
       </nav></>}
     <div className="w20-user" onBlur={e=>{if(!e.currentTarget.contains(e.relatedTarget))setMenu(false)}}>
-      <button onClick={()=>setMenu(!menu)} aria-label="Opciones de cuenta" aria-expanded={menu}><b>{user.nombre.trim().split(/\s+/).slice(0,2).map(n=>n[0]).join('').toUpperCase()}</b>
-      <span><strong>{user.nombre}</strong><small>{pilot?'Prueba temporal':'Cuenta personal'}</small></span><ChevronUp/></button>
+      <button onClick={()=>setMenu(!menu)} aria-label="Opciones de cuenta" aria-expanded={menu}><b aria-hidden="true"><UserRound/></b>
+      <span><strong>{user.nombre}</strong><small>{pilot?'Acceso por invitación':'Cuenta personal'}</small></span><ChevronUp/></button>
       {menu&&<section>
         <button onClick={()=>switchTo('casos')}><FolderOpen/>Gestionar casos</button>
         {!pilot&&<Link to="/"><ArrowUpRight/>Página de inicio</Link>}
-        <button onClick={logout}><LogOut/>Cerrar sesión</button></section>}
+        {pilot&&<small id="exit-note">Al cerrar la sesión o el conector, pierdes el acceso al expediente.</small>}
+        <button onClick={logout} aria-describedby={pilot?'exit-note':undefined}><LogOut/>Cerrar sesión</button></section>}
     </div>
   </div>
   return <div className="w20" onKeyDown={e=>{if(e.key==='Escape')setMenu(false)}}>
@@ -242,7 +251,7 @@ export default function Seguimiento({data,item:p,thread,select,tab,go,children,b
         const label=<><Icon/><div><strong>{row.title}</strong><span>{key==='chats'?(parent?'Expediente · '+parent.title:'Consulta independiente'):(row.authority||row.verification)}</span>{row.reference&&<small>Rad. {row.reference}</small>}</div><ArrowUpRight/></>
         return key==='chats'?<Link key={row.id} to={chatUrl(row.id)}>{label}</Link>:<button key={row.id} onClick={()=>open(row)}>{label}</button>
       })}
-      {!matching.length&&<p className="w20-empty">{search?'Sin coincidencias. Prueba con otra palabra.':key==='chats'?'Aquí podrás retomar cada conversación.':'Crea tu primer caso o empieza con una consulta gratuita.'}</p>}
+      {!matching.length&&<p className="w20-empty">{search?'Sin coincidencias. Intenta con otra palabra.':key==='chats'?'Aquí podrás retomar cada conversación.':'Crea tu primer caso o empieza con una consulta gratuita.'}</p>}
       </div>
       {key!=='chats'&&<>
         <form onSubmit={addProcess} className="w20-add"><input name="title" required maxLength={200} placeholder="Nombre del nuevo caso" aria-label="Nombre del nuevo caso"/><button className="solid" disabled={busy}><Plus/>Crear caso</button></form>
@@ -289,7 +298,6 @@ export default function Seguimiento({data,item:p,thread,select,tab,go,children,b
             {!p.has_chat&&<Link to={chatUrl(id)}>Consultar sobre este caso <ArrowRight/></Link>}
             {linked.length>0&&<p>Las consultas del mismo radicado conservan su propio historial.</p>}
           </section>
-          {pilot&&<p>Prueba temporal. Al cerrar el servidor se pierde el acceso a estos datos.</p>}
         </aside>
       </div>
     </>}

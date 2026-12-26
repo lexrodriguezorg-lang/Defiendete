@@ -32,7 +32,7 @@ export async function bridgeFetch(path,opts={}){
   const joining=path==='/api/auth/invitacion'
   const access=joining?invitation:session
   const method=opts.method||'GET'
-  if(!access||typeof path!=='string'||!allow.get(path.split('?')[0])?.includes(method))throw Error('Ruta no disponible en la prueba.')
+  if(!access||typeof path!=='string'||!allow.get(path.split('?')[0])?.includes(method))throw Error('Esta función no está disponible en tu sesión.')
   const origin=destination(access.name)
   const url=new URL(path,origin)
   if(url.origin!==origin||url.pathname!==path.split('?')[0])throw Error('Destino no permitido.')
@@ -55,13 +55,14 @@ export async function connect(signal){
   if(signal.aborted)throw new DOMException('Cancelado','AbortError')
   const user=joining?data.user:data
   const token=joining?data.access_token:session.token
-  if(!secret.test(token||'')||user?.role!=='ciudadano'||user?.guest!==false||!/^[a-f0-9]{32}@piloto\.invalid$/.test(user.email))throw Error('El equipo no confirmó una sesión de prueba.')
+  if(!secret.test(token||'')||user?.role!=='ciudadano'||user?.guest!==false||!/^[a-f0-9]{32}@piloto\.invalid$/.test(user.email))throw Error('El equipo no pudo confirmar la sesión.')
   if(joining){
     session={name:invitation.name,token}
     store(session)
     invitation=null
   }
-  return {role:'ciudadano',token,email:user.email,nombre:'Sesión de prueba',guest:false,pilot:true}
+  // La dirección interna identifica al titular en el conector. No se muestra en el portal.
+  return {role:'ciudadano',token,nombre:'Mi espacio',guest:false,pilot:true}
 }
 export function disconnect(){
   if(session)bridgeFetch('/api/auth/salir',{method:'DELETE'}).catch(()=>{})

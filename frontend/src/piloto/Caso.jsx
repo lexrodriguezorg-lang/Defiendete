@@ -6,6 +6,7 @@ import { useAuth } from '../context/AuthContext'
 import { ClipboardList, CalendarClock, FileSearch, ArrowUp, ArrowRight, ArrowUpRight, Search, FolderOpen, SquarePen, LogOut, Menu, X, BookOpen, ChevronDown, MessageSquare } from 'lucide-react'
 import Logo from '../components/ui/Logo'
 import { stream } from './stream'
+import { closureRequest, hasStory, nextPrompt, socialTurn, newerInput } from './conversacion'
 import './Caso.css'
 
 const guides=[
@@ -26,6 +27,8 @@ export default function Caso() {
   const [workspace, setWorkspace] = useState(null)
   const [thread,setThread] = useState('')
   const [turns,setTurns] = useState([])
+  const next=nextPrompt(turns)
+  const firstStory=turns.findIndex(hasStory)
   const [draft,setDraft] = useState(readDraft(location.state?.draftId) || '')
   const [pending,setPending] = useState(null)
   const [error,setError] = useState('')
@@ -103,8 +106,8 @@ export default function Caso() {
     finally{setBusy(false)}
   }
   async function send(route=false){
-    if(route && (!turns.length||draft))return
-    const text=route?'Con lo que ya te conté, ¿qué puedo hacer ahora y qué falta confirmar?':draft.trim()
+    if(route && (!next||draft))return
+    const text=route?closureRequest:draft.trim()
     if(!text || busy || !ready || inFlight.current || active.current.signal.aborted)return
     const signal=active.current.signal
     follow.current=true;inFlight.current=true
@@ -118,14 +121,14 @@ export default function Caso() {
         const updated=await (await api('workspace',{...json('PUT',{...workspace,processes:[...workspace.processes,item]}),signal})).json()
         id=item.id;setThread(id);setWorkspace(updated)
       }
-      let current={text,answer:'',request}
+      let current={text,answer:'',request,route_requested:route}
       const res=await api('chat/lina',{...json('POST',{thread:id,text,route,request,revision:turns.length}),signal})
       await stream(res,e=>{
         current={...current,...e,answer:(e.reset?'':current.answer)+(e.delta||'')}
         if(!signal.aborted)setPending(current)
       })
       if(!signal.aborted){
-        if(current.locked||current.needs_gmail)throw Error('Esta sesión temporal solo admite consultas por texto.')
+        if(current.locked||current.needs_gmail)throw Error('En esta sesión solo puedes enviar texto.')
         setTurns([...turns,current])
         if(current.organized){
           navigate(caseUrl(id),{replace:true})
@@ -186,7 +189,7 @@ export default function Caso() {
         <button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>
         {caseCard?<Link className="ln-open-case" to={caseUrl(primary,'inicio')} title={caseCard.title}><FolderOpen/><span>{caseCard.title}</span><ArrowUpRight/></Link>:
           <b>{currentThread?currentThread.title:'Consulta inicial'}</b>}
-        <span className="ln-session">Prueba temporal</span>
+        <span className="ln-session">{ready&&!error?'IA conectada':''}</span>
         <button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>
       </header>
       <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
@@ -196,13 +199,21 @@ export default function Caso() {
             <h1>{!ready&&busy?'Abriendo tu consulta…':caseCard?'¿Qué cambió en tu caso?':'¿Qué necesitas resolver?'}</h1>
             <p>{caseCard?'Incluye cualquier novedad que pueda cambiar tus próximos pasos.':'Cuéntanos qué pasó y qué quieres conseguir.'}</p>
           </div>}
-          {[...turns,...(pending?[pending]:[])].map((t,i)=><article key={i}>
+          {[...turns,...(pending?[pending]:[])].map((t,i)=>{
+            const social=socialTurn(t)||((t.route_requested||t.text===closureRequest)&&(firstStory<0||i<firstStory))
+            const previous=t.route&&newerInput(turns,i)
+            return <article key={i}>
             <div className="ln-own">{t.text}</div>
             <div className="ln-answer">
               <div>
-                {t.excluded && <p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>}
-                {t.withheld?<p className="ln-muted" role="status">Tu relato se conserva en esta sesión. La respuesta no pasó la revisión. Puedes aclarar un dato o pedir tus próximos pasos.</p>:t.excluded?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted ln-working" role="status">{t.progress||'Preparando la respuesta…'}</p>}
-                {t.route && !t.excluded && <section className="ln-route">
+                {social&&(t.excluded||t.withheld)
+                  ?<p className="ln-muted" role="status">No pude responder a tu mensaje. Puedes volver a intentarlo.</p>
+                  :t.excluded?<p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>
+                  :t.withheld?<p className="ln-muted" role="status">{t.route_requested||t.text===closureRequest?'No se pudo verificar la orientación. Tu expediente sigue sin cambios.':'No pude verificar la respuesta. Conservé tu mensaje para que puedas seguir sin repetirlo.'}</p>
+                  :previous?<details><summary>Orientación anterior a tus últimos mensajes</summary><Reply text={t.answer}/></details>
+                  :t.answer?<Reply text={t.answer}/>
+                  :<p className="ln-muted ln-working" role="status">{t.progress||'Preparando la respuesta…'}</p>}
+                {t.route && !previous && !t.excluded && !t.withheld && !social && <section className="ln-route">
                   {primary&&<Link to={caseUrl(thread)} className="ln-strategy">Ver orientación del caso <ArrowUpRight/></Link>}
                   <strong>¿Te quedó claro el siguiente paso?</strong>
                   <div>{[true,false].map(v=><button key={String(v)} disabled={locked} aria-pressed={t.evaluation?.useful===v} onClick={()=>evaluate(t,{useful:v})}>{v?'Sí':'Todavía no'}</button>)}</div>
@@ -222,13 +233,13 @@ export default function Caso() {
                 </details>:null}
               </div>
             </div>
-          </article>)}
+          </article>})}
         </div>
       </div>
       <div className="ln-column ln-bottom">
         {error && <div role="alert" className="ln-alert">{error}
           <button onClick={()=>ready?setError(''):window.location.reload()}>{ready?'Cerrar':'Recargar'}</button></div>}
-        {turns.length>0 && !pending && !draft && (turns.at(-1).excluded||!turns.at(-1).route||!turns.at(-1).organized) && <button className="ln-next" disabled={locked} onClick={()=>send(true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente":"Ver mis próximos pasos"} <ArrowRight/></button>}
+        {next && !pending && !draft && <button className="ln-next" disabled={locked} onClick={()=>send(true)}>{next} <ArrowRight/></button>}
         <div className="ln-compose">
           {entry&&guide!==null&&<div className="ln-tip" role="status">
             <span>{guides[guide][2]}</span>
@@ -246,7 +257,7 @@ export default function Caso() {
             <Icon/><span>{label}</span><ArrowUpRight/>
           </button>)}
         </div>}
-        <small role="status">Sesión temporal · Usa datos ficticios y verifica la orientación.</small>
+        <small>Verifica la orientación de la IA. Al cerrar la sesión o el conector, perderás el acceso al chat.</small>
       </div>
     </main>
   </div>

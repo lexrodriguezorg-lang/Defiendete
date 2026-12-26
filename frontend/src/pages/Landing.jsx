@@ -26,9 +26,9 @@ function Welcome({invitation}){
     <div className="df-width"><Logo size={45}/>
       <h1>En Colombia, tener la razón no basta. <em>Hay que saber defenderla.</em></h1>
       <p>Usa únicamente datos ficticios y una contraseña exclusiva. Los mensajes pasan por Cloudflare y el equipo del organizador podría leerlos. Las cuentas y consultas duran hasta que se apague el servidor.</p>
-      <p>La orientación usa IA y puede contener errores. El piloto funciona sin Gmail, archivos ni cobros.</p>
+      <p>La orientación usa IA y puede contener errores. Esta consulta por texto es gratuita y no accede a tu correo ni a tus archivos.</p>
       {invitation.notice&&<p role="alert">{invitation.notice}</p>}
-      <button className="df-cta" onClick={()=>invitation.enter('')} disabled={!invitation.ready||invitation.loading||invitation.joining}>{invitation.joining?'Entrando…':'Entrar al piloto'} <ArrowUpRight size={19}/></button>
+      <button className="df-cta" onClick={()=>invitation.enter('')} disabled={!invitation.ready||invitation.loading||invitation.joining}>{invitation.joining?'Entrando…':'Abrir mi consulta'} <ArrowUpRight size={19}/></button>
       {!invitation.ready&&<p>Abre la invitación completa, incluida la parte después de #.</p>}
     </div>
   </main>
