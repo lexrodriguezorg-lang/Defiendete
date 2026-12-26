@@ -97,6 +97,6 @@ export default function Landing({invitation}){
         {lawyer?<ConsultationLink/>:<ConsultaInicio closing value={draft} onChange={setDraft}/>}
       </div>
     </section>
-    {!lawyer&&<ChatLauncher value={draft} onChange={setDraft} invite={(!user||user.pilot)&&n===0} chat={chat} open={openChat} isOpen={chatOpen} close={()=>setChatOpen(false)}/>}
+    {!lawyer&&<ChatLauncher value={draft} onChange={setDraft} invite={n===0} chat={chat} open={openChat} isOpen={chatOpen} close={()=>setChatOpen(false)}/>}
   </main>
 }
