@@ -9,7 +9,7 @@ const Registro = () => {
   const { register } = useAuth()
   const navigate      = useNavigate()
 
-  const [role,     setRole]     = useState('ciudadano')
+  const [role,     setRole]     = useState(()=>new URLSearchParams(window.location.search).get('role')==='lawyer'?'abogado':'ciudadano')
   const [nombre,   setNombre]   = useState('')
   const [email,    setEmail]    = useState('')
   const [tp,       setTp]       = useState('')
@@ -187,7 +187,7 @@ const Registro = () => {
 
         <div className="auth-footer">
           ¿Ya tienes cuenta?{' '}
-          <Link to="/login">Inicia sesión</Link>
+          <Link to={role==='abogado'?'/login?role=lawyer':'/login'}>Inicia sesión</Link>
         </div>
 
       </div>
