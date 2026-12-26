@@ -15,6 +15,26 @@ const guides=[
   [ClipboardList,'Ordenar los hechos','Empieza por el primer hecho que recuerdes. Añade qué ocurrió después y qué quieres resolver hoy.']
 ]
 
+const reasons={
+  identidad:'No se pudo comprobar a quién se atribuyó un dato o una función.',
+  hechos:'La revisión detectó una posible diferencia con tu relato.',
+  trato:'El tono de la respuesta no fue adecuado.',
+  gestion:'Se mencionó una gestión o un acceso sin verificar.',
+  plantilla:'La respuesta quedó incompleta o tenía un formato incorrecto.',
+  referencia:'La cita no coincide con las fuentes disponibles.',
+  ancla:'Faltó una cita de tu relato que respaldara el cierre.',
+  control:'La verificación no devolvió un resultado válido.',
+  expediente:'Faltó una tarea válida para incorporar al expediente.'
+}
+
+function Revision({checks}){
+  if(!checks?.length)return null
+  const why=[...new Set(checks.map(c=>reasons[c.reason]||'No se pudo confirmar el respaldo de la respuesta.'))]
+  return <details className="ln-muted"><summary>¿Qué pasó?</summary>
+    {why.map(v=><p key={v}>{v}</p>)}
+  </details>
+}
+
 function caseUrl(id,tab='estrategia') {
   return '/dashboard/usuario?caso='+encodeURIComponent(id)+'&vista='+tab
 }
@@ -213,6 +233,7 @@ export default function Caso() {
                   :previous?<details><summary>Orientación anterior a tus últimos mensajes</summary><Reply text={t.answer}/></details>
                   :t.answer?<Reply text={t.answer}/>
                   :<p className="ln-muted ln-working" role="status">{t.progress||'Preparando la respuesta…'}</p>}
+                {t.withheld&&<Revision checks={t.checks}/>}
                 {t.route && !previous && !t.excluded && !t.withheld && !social && <section className="ln-route">
                   {primary&&<Link to={caseUrl(thread)} className="ln-strategy">Ver orientación del caso <ArrowUpRight/></Link>}
                   <strong>¿Te quedó claro el siguiente paso?</strong>
