@@ -203,7 +203,6 @@ export default function Caso() {
                 {t.answer||'Generando…'}
                 {t.hits?.length ? <details><summary>{t.source} · ver fuentes</summary>
                 {t.hits.map((x,k)=><p key={k}>[{k+1}] {x.tipo} · {x.source} · {x.text} {x.partial && <small>Extracto parcial</small>} {x.gmail_id && /^[A-Za-z0-9_-]+$/.test(x.gmail_id) && <a target="_blank" rel="noreferrer" href={'https://mail.google.com/mail/u/0/#all/'+x.gmail_id}>Abrir en Gmail</a>}</p>)}</details> : t.source && <small>{t.source}</small>}
-                {t.windowed&&<small>El modelo recibió una selección del historial.</small>}
               </div>
             </div>
           </div>)}

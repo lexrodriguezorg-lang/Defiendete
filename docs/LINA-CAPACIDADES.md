@@ -26,3 +26,7 @@ Se incorpora leer_documento para que Lina pueda elegir leer el último adjunto s
 ## Gmail 05
 
 Una consulta de Gmail por turno autorizado, hasta seis encabezados y seis operaciones totales. Las operaciones buscar_correo, leer_correo y leer_adjunto se ofrecen según permisos y resultados anteriores. Sin acceso por defecto. Mensajes en texto o HTML convertido en texto sin cargar recursos externos. Archivos TXT UTF-8 y PDF con texto de hasta 5 MiB y 40 páginas. Hasta doce candidatos de archivo por turno. Los documentos largos aportan extractos del comienzo y final, hasta 2000 caracteres por elemento. Sin OCR, ZIP, DOCX ni lectura completa garantizada. Las referencias llevan al original en Gmail. La cuenta abierta en Gmail debe coincidir con la conectada. Un resultado vacío no prueba ausencia de actuaciones.
+
+## Lina 06 · Atención
+
+Se pide responder primero a la necesidad actual, evitar entusiasmo ante dificultades, preguntar por un solo dato decisivo cuando haga falta y proponer pasos viables sin ofrecer gestiones externas. Una corrección prevalece sobre la ficha. Las expectativas y declaraciones se distinguen de lo acreditado. Son instrucciones al modelo, sujetas a evaluación. Los recortes pueden omitir detalles intermedios.

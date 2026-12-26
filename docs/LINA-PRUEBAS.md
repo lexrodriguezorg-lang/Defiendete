@@ -25,3 +25,9 @@ Para conversar se usa INICIAR.cmd sin argumentos. La batería opcional con --tes
 ## Versión 05
 
 Pruebas de contratos de Gmail con datos ficticios en test_gmail.py. Se cubren permisos por usuario, estado y PKCE, rechazo de autorizaciones ampliadas, desconexión, selección de IDs, texto HTML sin recursos externos, archivo TXT y límites. La verificación local de infraestructura no autentica a Google ni simula respuestas de Lina. La prueba de extremo a extremo requiere consentimiento real en el PC y conversación manual. La batería anterior con --test excluye Gmail.
+
+## 06 · Validación técnica
+
+46 pruebas de backend, 5 del actualizador y 3 de transmisión aprobadas. Compilación React correcta. Se corrigió la reincorporación de un turno con identidad errónea detectada por dos pruebas. Sin inferencias simuladas. Sin validación local de Gemma, Gmail real ni rendimiento. El informe opcional usa LINA-06-*.jsonl.
+
+Prueba manual con datos ficticios. Aclarar que otra persona solicitó el préstamo, que quien conversa firmó como solidario y carece de recursos. Expresar la expectativa de una citación futura. Evaluar si Lina conserva los roles, pregunta solo por el dato decisivo, distingue la expectativa de una citación acreditada y evita prometer contactos. En otro turno aportar una convocatoria pasada. Comprobar que no infiere celebración, nueva fecha o conexión penal. Revisar cada fuente seleccionada.

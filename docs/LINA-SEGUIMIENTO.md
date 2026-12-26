@@ -19,3 +19,7 @@ El piloto 03 completó 15 de 17 intervenciones con diez alertas. El modelo fue G
 3. Activar la casilla para este turno y pedir la revisión de un expediente por radicado. Verificar las referencias frente a los originales. Si se agota la sesión, conectar de nuevo. Usar Desconectar para descartar el acceso local. Para revocar el consentimiento visitar https://myaccount.google.com/connections.
 
 Guía de Google https://developers.google.com/workspace/gmail/api/quickstart/python
+
+## 06 · 25 de diciembre de 2026
+
+Se conserva el historial guardado. Al cambiar de protocolo, las respuestas de investigación de 04 y 05 dejan de usarse como ejemplos y se recuperan declaraciones dentro del presupuesto disponible. Se retiró del chat el aviso repetido de selección del historial. El indicador interno se mantiene. Actualización por INICIAR.cmd en la misma rama. Pendiente vinculación OAuth local y validación por Dirección.

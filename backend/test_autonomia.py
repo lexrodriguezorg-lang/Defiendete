@@ -86,3 +86,39 @@ class Recovery(unittest.TestCase):
         refs=[dict(source="A",text="x",tipo="biblioteca")]
         self.assertEqual(select(refs,[0,1,1,2]),refs)
         self.assertEqual(select(refs,[]),[])
+
+
+class Continuidad06(unittest.TestCase):
+    def test_migration(self):
+        old = [{"text":"Dije que trabajé allí", "answer":"Conclusión sin verificar",
+                "research":[], "protocol":4},
+               {"text":"A"*750+" Corrijo, fue otra persona.", "answer":"", "protocol":4}]
+        result = messages("Original",{},old,"¿Qué falta?",[],"")
+        self.assertIn("Dije que trabajé allí",str(result))
+        self.assertIn("Corrijo, fue otra persona.",str(result))
+        self.assertNotIn("Conclusión sin verificar",str(result))
+
+    def test_planner(self):
+        import json
+        from types import SimpleNamespace
+        from agents.investigacion import planning_request
+        rows = [{"text":str(i),"protocol":6} for i in range(11)]
+        rows.append({"text":"B"*700+" La fecha es tentativa.", "protocol":6})
+        req = planning_request({},rows,SimpleNamespace(text="¿Qué sigue?"),[],[],[],False)
+        data = json.loads(req["messages"][1]["content"])
+        self.assertEqual(len(data["declaraciones"]),12)
+        self.assertTrue(data["declaraciones"][-1].endswith("La fecha es tentativa."))
+        self.assertNotIn("buscar_correo",req["format"]["properties"]["tool"]["enum"])
+
+    def test_current_context(self):
+        rows = [{"text":"Aporte", "protocol":6,"research":[], "answer":"C"*700+" cierre"}]
+        result = messages("Original",{},rows,"Otra aclaración",[],"")
+        self.assertEqual(result[-2]["role"],"assistant")
+        self.assertTrue(result[-2]["content"].endswith(" cierre"))
+        self.assertEqual(result[-1]["content"],"Otra aclaración")
+
+    def test_no_routing_by_text(self):
+        inputs=["Hola","Cobro y proceso","No quiero hablar de eso"]
+        systems=[messages("Original",{},[],q,[],"")[0] for q in inputs]
+        self.assertEqual(systems[0],systems[1])
+        self.assertEqual(systems[1],systems[2])
