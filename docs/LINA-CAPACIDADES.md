@@ -38,3 +38,7 @@ Un solo editor, historial lateral plegable en móvil, acceso al expediente, bot�
 ## Integración 08 · Gmail
 
 Conectar o reconectar abre los ajustes. Gmail conectado identifica una sesión vinculada. Gmail activo autoriza un solo envío. El consentimiento se consume incluso si el turno falla. El reinicio del servicio exige reconectar. Se conserva el cliente OAuth cifrado por ciudadano. El cotejo literal no demuestra la interpretación, la autenticidad ni la vigencia del documento.
+
+## Integración 09
+
+La conexión y el permiso de un solo envío siguen separados. Usar Gmail activa el permiso. Se puede repetir la última pregunta sin adjunto desde Revisar en Gmail si el turno carece de estado de Gmail y no hay borrador. Las fuentes muestran su tipo antes de abrirlas. Una declaración procede del historial.

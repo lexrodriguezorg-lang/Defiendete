@@ -54,7 +54,7 @@ def claims(process):
 def messages(persona, process, previous, text, hits, document):
     system = "\n".join((persona, LIMITS, DIALOGUE))
     if not any(h.get("gmail_id") for h in hits):
-        system += "\nNo recibiste correos de Gmail en este turno. Si necesitas acceso, explica cómo activar Gmail junto al mensaje. No atribuyas al buzón datos del historial."
+        system += "\nNo recibiste correos de Gmail en este turno. No prometas leer más tarde ni solicites copiar mensajes. Para autorizar una búsqueda en este turno existe la acción Revisar en Gmail. No atribuyas al buzón datos del historial."
     if hits:
         system += "\n" + SOURCES
     if document and not any(h.get("tipo")=="adjunto" for h in hits):

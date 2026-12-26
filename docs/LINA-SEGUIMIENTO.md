@@ -31,3 +31,7 @@ La interfaz comunicó seis mensajes localizados, un fallo de lectura y solo enca
 ## Integración 08 · Bloqueo de salida
 
 La captura 07 confirma el bloqueo de una salida, sin mostrar el fragmento, la cuenta ni las acciones ejecutadas. Se separa el estado de Gmail del permiso puntual. Las respuestas antiguas con solo encabezados quedan plegadas y fuera del contexto de respuestas. Se mantienen las declaraciones y los datos originales. Si dos generaciones con extractos no superan la validación se muestran las fuentes sin interpretación.
+
+## Integración 09
+
+En el ejemplo comunicado por Dirección faltaba un estado de lectura y había una fuente sin desplegar. El botón conectado por sí solo no permite reconstruir el permiso del turno anterior. Se evita prometer una búsqueda no realizada y se ofrece una acción explícita para iniciarla. Se mantiene Gemma sin cambios.

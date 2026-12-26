@@ -197,3 +197,26 @@ class CitationChecks(unittest.TestCase):
         from agents.assistant import Unsupported
         with self.assertRaises(Unsupported):
             self.render(alcance="Acta [3]")
+
+
+class ConsentFlow(unittest.TestCase):
+    def test_permission_is_not_read_access(self):
+        allowed=available([],[],[])
+        self.assertIn("solicitar_gmail",allowed)
+        self.assertFalse(MAIL.intersection(allowed))
+        self.assertNotIn("solicitar_gmail",available([],[],[],True))
+
+    def test_explicit_review_starts_with_search_or_clarification(self):
+        from agents.investigacion import planning_request
+        from types import SimpleNamespace
+        box=Mailbox("a@example.org",{})
+        request=planning_request({},[{"text":"Mensaje anterior"}],SimpleNamespace(text="Sigue"),[],[],[],False,box)
+        self.assertEqual(set(request["format"]["properties"]["tool"]["enum"]),{"buscar_correo","aclarar_busqueda"})
+        self.assertFalse(box.searched)
+
+    def test_authorization_only_for_current_turn(self):
+        box=Mailbox("a@example.org",{})
+        box.searched=True
+        box.ids={"M1":("abc","aviso")}
+        self.assertIn("leer_correo",available([],[],[],False,box))
+        self.assertNotIn("leer_correo",available([],[],[],False,None))

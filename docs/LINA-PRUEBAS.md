@@ -39,3 +39,7 @@ Prueba manual con datos ficticios. Aclarar que otra persona solicitó el présta
 ## Integración 08
 
 55 pruebas de backend, 5 del actualizador y 3 de transmisión. Nuevas comprobaciones de fragmento literal, fecha modificada, procedencia, acciones y referencias sin soporte. Interfaz compilada y revisada con Chromium en 320, 375, 490 y 1200 px con una cuenta de prueba y estado de conexión ficticio. Pendiente ejecutar en Windows con Gemma y Gmail reales. Verificar que el texto citado coincide con el correo, y que una convocatoria pasada no se presenta como una actuación cumplida. No se ejecutaron consultas reales ni se midió latencia.
+
+## Integración 09
+
+58 pruebas de backend, 5 del actualizador y 3 de transmisión. Compilación React correcta. Chromium con cuenta temporal y eventos técnicos de autorización y error controlados. Se verificó que el segundo envío conserva el texto, incluye la cuenta y el permiso, usa un identificador nuevo y consume el permiso incluso al fallar. No se generaron respuestas de Lina. Pendiente comprobar la elección del modelo y la lectura de Gmail en Windows.

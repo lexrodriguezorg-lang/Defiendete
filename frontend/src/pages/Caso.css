@@ -1333,3 +1333,7 @@
 .ln details.ln-alert summary{color:inherit}
 @media(max-width:420px){.ln .ln-tools button:first-child span{display:none}.ln .ln-tools .ln-gmail{font-size:12px;padding:7px 9px}}
 .ln-answer blockquote{margin:14px 0 6px;border-left:3px solid #57ab9e;padding:7px 14px;background:#edf6f3;color:#20423e;white-space:pre-wrap}
+.ln button.ln-review{background:#e6f6f1;color:#075f55;font-size:13px;font-weight:600;margin-top:8px;white-space:normal;text-align:left}
+.ln .ln-permission{display:flex;align-items:center;gap:6px;flex-wrap:wrap;background:#f2f7f6;border-radius:16px;padding:12px 16px;font-size:14px;margin-bottom:8px}
+.ln .ln-permission span{flex-basis:100%}
+.ln .ln-permission button{margin:0}

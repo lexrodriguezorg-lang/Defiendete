@@ -30,3 +30,7 @@ El modelo elige entre acciones con identificadores efímeros del turno. El servi
 ## Integración 08 · Validación de lectura
 
 El estado de conexión se consulta al iniciar, al recuperar el foco y cada 30 segundos con la pantalla visible e inactiva. El servidor vincula la autorización de cada envío al usuario y a la cuenta solicitada. Si solo hay encabezados, el modelo puede reconsiderar su selección dentro del límite existente. Con texto de Gmail se solicita a Lina una lista de citas y su alcance. Se compara cada cita con el cuerpo o archivo indicado tras normalizar espacios. El control de gestiones se aplica al análisis por separado. Se admite una segunda generación sobre los mismos datos, sin repetir la búsqueda. En chat normal se mantiene el flujo progresivo. En correo se muestran estados de avance y se entrega el texto después de la validación.
+
+## Integración 09 · Solicitud de permiso
+
+Sin autorización, el planificador puede pedir permiso mediante solicitar_gmail. Esta operación no consulta el buzón ni guarda una respuesta. El editor conserva el mensaje. El ciudadano puede autorizar una vez o cancelar. Cuando pide explícitamente revisar Gmail, Lina elige entre formular la búsqueda y pedir un dato para delimitarla. Las operaciones posteriores dependen de los resultados y de su selección. Si no hay búsqueda se informa de ello sin producir un resumen del historial en su lugar.

@@ -23,6 +23,7 @@ export default function Caso() {
   const [ready,setReady] = useState(false)
   const [mail,setMail]=useState(null)
   const [useMail,setUseMail]=useState(false)
+  const [needsMail,setNeedsMail]=useState(false)
   const [sendingMail,setSendingMail]=useState(false)
   const [mailBusy,setMailBusy]=useState(false)
   const [mailError,setMailError]=useState(new URLSearchParams(location.search).get('gmail')==='error'?'Google no completó la autorización. Comprueba que el permiso sea solo de lectura.':'')
@@ -54,7 +55,7 @@ export default function Caso() {
   useEffect(()=>{
     const ctrl=new AbortController()
     active.current=ctrl
-    follow.current=true;setDrawer(false);setMail(null);setUseMail(false)
+    setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null);setUseMail(false)
     api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
@@ -122,11 +123,14 @@ export default function Caso() {
     catch(e){setError(e.message)}
     finally{setBusy(false)}
   }
-  async function send(){
-    const text=draft.trim()
+  async function send(repeat=null,permit=false){
+    const text=(repeat?.text??draft).trim()
+    const authorized=!!repeat||useMail||permit
+    if(authorized&&!mail?.account){setSettings(true);return}
+    if(repeat&&(draft||doc))return
     if(!text || busy || mailBusy || !ready || inFlight.current)return
     const signal=active.current.signal
-    follow.current=true;inFlight.current=true;setSendingMail(useMail);setUseMail(false)
+    follow.current=true;inFlight.current=true;setSendingMail(authorized);setNeedsMail(false);setUseMail(false)
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
@@ -138,19 +142,23 @@ export default function Caso() {
         id=item.id;created=true;setThread(id);setWorkspace(updated)
       }
       let current={text,document:doc?.text||'',answer:'',request}
-      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:useMail,gmail_account:useMail?mail.account:null,revision:turns.length}),signal})
+      const res=await api('chat/lina',{...json('POST',{thread:id,text,document:current.document,request,gmail:authorized,gmail_account:authorized?mail.account:null,revision:turns.length}),signal})
       await stream(res,e=>{
         current={...current,...e,answer:(e.reset?'':current.answer)+(e.delta||'')}
         if(!signal.aborted)setPending(current)
       })
       if(!signal.aborted){
+        if(current.needs_gmail){
+          setDraft(text);setNeedsMail(true)
+          return
+        }
         clearDraft();setTurns([...turns,current]);setDoc(null)
         if(created)navigate('/caso?actuacion='+encodeURIComponent(id),{replace:true})
       }
     }catch(e){
       if(signal.aborted)return
       setDraft(text);setError(e.message)
-      if(useMail)try{
+      if(authorized)try{
         const state=await (await api('gmail/status',{signal})).json()
         if(!signal.aborted)setMail(state)
       }catch{}
@@ -164,12 +172,12 @@ export default function Caso() {
       if(!signal.aborted){setSendingMail(false);setBusy(false);setPending(null)}
     }
   }
-  const inputProps={value:draft,onChange:e=>setDraft(e.target.value),maxLength:4500,disabled:busy||!ready,
+  const inputProps={value:draft,onChange:e=>{setNeedsMail(false);setDraft(e.target.value)},maxLength:4500,disabled:busy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
   const locked=busy||!ready||mailBusy
   const gmail=mail?.account
   const mailActive=sendingMail||useMail
-  const mailLabel=sendingMail?'Gmail en uso':useMail?'Gmail activo':gmail?'Gmail conectado':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
+  const mailLabel=sendingMail?'Gmail en uso':useMail?'Gmail activo':gmail?'Usar Gmail':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
   return <div className="ln" onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
     {drawer && <button aria-label="Cerrar historial" className="ln-shade" onClick={()=>setDrawer(false)}/>}
     <aside className={drawer?'ln-open':''}>
@@ -213,13 +221,17 @@ export default function Caso() {
                 {t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
                   <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
                   <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
-                {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>Fuentes · {t.hits.length}<ChevronDown/></summary>
+                {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>{[...new Set(t.hits.map(x=>x.tipo==='declaración'?'Historial de la consulta':x.tipo))].join(' · ')} ({t.hits.length})<ChevronDown/></summary>
                   <small>{t.source}</small>
                   {t.hits.map((x,k)=><section key={k}><strong>[{k+1}] {x.tipo} · {x.source}</strong>
                     <p>{x.text}</p>{x.partial && <small>Extracto parcial · </small>}
                     {x.gmail_id && /^[A-Za-z0-9_-]+$/.test(x.gmail_id) && <a target="_blank" rel="noreferrer"
                       href={'https://mail.google.com/mail/u/'+(gmail?'?authuser='+encodeURIComponent(gmail):'0/')+'#all/'+x.gmail_id}>Abrir en Gmail</a>}</section>)}
                 </details>:!t.mail_status && t.source && <small>{t.source}</small>}
+                {gmail && i===turns.length-1 && !pending && !draft && !doc && !t.document && !t.mail_status &&
+                  <button className="ln-review" disabled={locked} onClick={()=>send(t)}
+                    title="Enviar de nuevo esta pregunta y permitir una búsqueda de solo lectura">
+                    <GmailMark connected/>Revisar en Gmail · solo esta vez</button>}
               </div>
             </div>
           </article>)}
@@ -228,6 +240,14 @@ export default function Caso() {
       <div className="ln-column ln-bottom">
         {error && <div role="alert" className="ln-alert">{error}
           <button onClick={()=>ready?setError(''):window.location.reload()}>{ready?'Cerrar':'Recargar'}</button></div>}
+        {needsMail && <div className="ln-permission" role="status">
+          <span>Lina solicita acceso de solo lectura para esta pregunta. Aún no ha consultado Gmail.</span>
+          <button className="ln-review" disabled={locked} onClick={()=>{
+            if(!gmail){setSettings(true);return}
+            send(null,true)
+          }}>{gmail?'Autorizar y revisar ahora':'Conectar Gmail'}</button>
+          <button onClick={()=>{setNeedsMail(false);setUseMail(false)}}>Ahora no</button>
+        </div>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
@@ -236,13 +256,13 @@ export default function Caso() {
             <button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
             <button className="ln-gmail" data-connected={!!gmail} disabled={locked||!mail} aria-pressed={mailActive}
-              onClick={()=>gmail?setUseMail(!useMail):setSettings(true)}
+              onClick={()=>{setNeedsMail(false);gmail?setUseMail(!useMail):setSettings(true)}}
               title={gmail?(useMail?'Desactivar para este envío':'Activar solo para este mensaje'):'Configurar Gmail'}>
               <GmailMark connected={!!gmail}/>{mailLabel}{mailActive && <Check/>}</button>
-            <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={send}><ArrowUp/></button>
+            <button className="ln-send" aria-label={useMail?'Enviar y revisar Gmail':'Enviar mensaje'} disabled={locked||!draft.trim()} onClick={()=>send()}><ArrowUp/></button>
           </div>
         </div>
-        <small role="status">{sendingMail?'Gmail autorizado para este envío':useMail?'Solo lectura para este mensaje · '+gmail:gmail?'Pulsa Gmail conectado para revisar correos en este mensaje.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
+        <small role="status">{sendingMail?'Gmail autorizado para este envío':useMail?'Solo lectura para este mensaje · '+gmail:gmail?'Gmail conectado · Pulsa Usar Gmail para incluirlo en el envío.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
       </div>
     </main>
     <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">

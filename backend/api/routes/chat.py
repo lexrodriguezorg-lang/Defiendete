@@ -193,6 +193,24 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 raise Incomplete
             yield event(progress="Evaluando qué revisar en Gmail…" if mail else "Preparando respuesta…")
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
+            last=trace[-1] if trace else {}
+            if last.get("tool")=="solicitar_gmail":
+                # La petición se queda en el editor hasta la decisión del ciudadano.
+                stats["result"]="gmail_permission_requested"
+                yield event(done=True,needs_gmail=True)
+                return
+            if mail is not None and not mail.searched:
+                stats["result"]="gmail_no_query"
+                question=last.get("query","").strip() if last.get("tool")=="aclarar_busqueda" else ""
+                if question.endswith("?"):
+                    try:
+                        check(question,0)
+                    except Unsupported:
+                        question=""
+                else:
+                    question=""
+                yield event(error="No se consultó Gmail. "+(question or "Lina no pudo formular la búsqueda. Añade un remitente o un asunto."))
+                return
             issue=mail_problem(mail,hits)
             if issue:
                 stats["result"]="gmail_without_evidence"
