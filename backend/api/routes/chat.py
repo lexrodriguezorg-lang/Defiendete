@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
-from agents import expediente, contraste
+from agents import expediente, contraste, cortesia
 from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_recovery, role_check
 from api.routes.auth import get_current_user
 from config import get_settings
@@ -111,6 +111,7 @@ def history(thread:str, owner=Depends(citizen)):
             declarations.append(item["text"])
         item.pop("research",None)
         item.pop("managed",None)
+        item["social"]=cortesia.is_social(item)
         draft=item.pop("draft",None)
         if item.get("answer") and not item.get("mail_status"):
             try:
@@ -209,9 +210,11 @@ async def generate(turn, owner, card, previous, base, mail=None):
             model=(await c.post("/api/show",json={"model":"lina"})).raise_for_status().json()
             if model.get("details",{}).get("family")!="gemma3" or model.get("remote_host") or model.get("remote_model"):
                 raise Incomplete
-            persona=model.get("system") or ""
-            if not persona.strip():
+            if not (model.get("system") or "").strip():
                 raise Incomplete
+            # Conservar el modelo local, sin reinsertar sus antiguos guiones de
+            # entrevista y ejemplos en el contexto probatorio de cada respuesta.
+            persona=cortesia.PERFIL
             yield event(progress="Evaluando qué revisar en Gmail…" if mail and mail.explicit else "Preparando respuesta…")
             previous=[dict(item,answer="") if not item.get("reviewed") or misattributed(item.get("answer","")) else item for item in previous]
             declarations=[]
@@ -259,7 +262,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     ) else "Gmail · Extractos de "+str(count)+(" mensaje" if count==1 else " mensajes"))
             yield event(source=source,windowed=omitted,mail_status=mail_status)
             data={"model":"lina","stream":True,"messages":prompt,
-                  "options":{"num_ctx":8192,"num_predict":2048}}
+                  "options":{"num_ctx":8192,"num_predict":2048,"temperature":0.25}}
             cited = [i for i,h in enumerate(hits,1) if direct_mail(h)]
             evidence_only=False
             route=bool(turn.route or stats.get("orientation")) and not cited
@@ -279,6 +282,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             for attempt in range(2):
                 answer=""
                 draft=service=None
+                stage="generacion"
                 try:
                     if cited or route or recovering:
                         if not recovering:
@@ -320,12 +324,15 @@ async def generate(turn, owner, card, previous, base, mail=None):
                                     break
                             else: raise Incomplete
                     if not cited:
+                        stage="coherencia"
                         yield event(progress="Contrastando el borrador con tus datos…")
                         check(answer,len(hits))
                         role_check(answer,[x["text"] for x in previous if not x.get("route_requested")]+[turn.text],draft)
+                        stage="contraste"
                         await contraste.review(c,turn,previous,card,hits,answer,draft,stats)
                     break
                 except Unsupported as rejection:
+                    stats.setdefault("reject_stage",[]).append(stage)
                     stats.setdefault("rejections",[]).append(rejection.reason)
                     stats["validation_reason"]=rejection.reason
                     stats["validation_failures"]=attempt+1
@@ -349,16 +356,18 @@ async def generate(turn, owner, card, previous, base, mail=None):
                         data["options"]["temperature"]=0
                         if not route:
                             recovering=True
-                            data.update(stream=False,messages=recovery_prompt(clean_history,turn),
+                            data.update(stream=False,messages=recovery_prompt(clean_history,turn,social=bool(stats.get("social"))),
                                         format={"type":"object","required":["respuesta"],
                                                 "additionalProperties":False,
                                                 "properties":{"respuesta":{"type":"string","maxLength":360}}})
                             data["options"]["num_predict"]=180
+                            if not stats.get("social"):
+                                data["messages"][0]["content"]+="\n"+contraste.revision_hint(rejection.reason)
                             continue
                         prompt=messages(persona,card,clean_history,turn.text,hits,turn.document)
                         prompt=expediente.closure_prompt(prompt,clean_history,turn)
                         data.update(stream=False,format=expediente.schema(),messages=prompt)
-                        prompt[0]["content"]+="\nEl borrador no pasó la comprobación de "+rejection.reason+". Descarta supuestos, ejemplos y notas editoriales. Ante información insuficiente señala la incertidumbre."
+                        prompt[0]["content"]+="\n"+contraste.revision_hint(rejection.reason)
                     prompt[0]["content"] += (
                         "\nReformula brevemente. Describe únicamente lo respaldado, sin afirmar gestiones propias "
                         "ni acceso a portales. Usa números de fuente válidos y citas literales sin elipsis."
@@ -369,6 +378,10 @@ async def generate(turn, owner, card, previous, base, mail=None):
             except Exception:
                 pass
             value=dict(withheld=withheld,protocol=10,reviewed=stats.get("review")=="ok",route=route,route_requested=turn.route,service=service,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value["social"]=bool(stats.get("social"))
+            if withheld:
+                # Códigos de control sin el texto de los borradores descartados.
+                value["checks"]=[dict(stage=s,reason=r) for s,r in zip(stats.get("reject_stage",[]),stats.get("rejections",[]))]
             if draft:
                 value["draft"]=draft
             stats["first_visible_ms"]=elapsed()
@@ -382,7 +395,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
             if answer:
                 for offset in range(0,len(answer),180):
                     yield event(delta=answer[offset:offset+180],progress="")
-            yield event(done=True,withheld=withheld,route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
+            yield event(done=True,withheld=withheld,checks=value.get("checks",[]),social=value["social"],route=route,organized=bool(draft),service=service,revision=turn.revision+1,hits=hits,evidence_only=evidence_only,progress="")
     except Exception as exc:
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."
@@ -414,8 +427,8 @@ async def converse(turn:Turn,owner=Depends(citizen)):
     card,old,n=read(*key,limit=60)
     if key in busy or turn.revision!=n or any(t["request"]==str(turn.request) for t in old):
         raise HTTPException(409,"Otro turno está en curso o ya se guardó. Recarga el historial.")
-    if turn.route and not n:
-        raise HTTPException(422,"Cuéntale primero a Lina qué necesitas resolver.")
+    if turn.route and not any(not cortesia.is_social(row) for row in old if not row.get("route_requested")):
+        raise HTTPException(422,"Cuéntanos primero qué ocurrió y qué quieres resolver.")
     mail=None
     if owner.endswith("@example.invalid") and (turn.gmail or turn.gmail_account or turn.document):
         raise HTTPException(403,"Consulta inicial solo por texto.")

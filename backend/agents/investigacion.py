@@ -10,6 +10,7 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from agents.assistant import direct_messages, messages, claims, excerpt, misattributed
+from agents import cortesia
 from agents.catalogo import CATALOGO
 import doctrina
 from agents.correo import MAIL, failure_reason, direct_mail
@@ -287,7 +288,7 @@ def scope_request(turn):
             "format":{"type":"object","additionalProperties":False,"required":["accion"],
                       "properties":{"accion":{"type":"string","enum":actions}}},
             "messages":[{"role":"system","content":f"""Decide qué necesita el mensaje actual, sin contestarlo.
-conversar: solo saludo o presentación sin relato ni alusión a lo anterior. No retomes otros asuntos.
+conversar: solo cortesía o presentación sin relato ni alusión a lo anterior. Si añade hechos, dudas concretas o una rectificación, evalúa el contexto aunque salude.
 preparar_expediente: pide expresamente organizar el expediente o presentar la estrategia. Una consulta inicial sobre qué hacer es evaluar_contexto. Es el cierre estructurado, nunca una plantilla de texto.
 evaluar_contexto: requiere entender un caso, recordar algo, investigar, leer un documento o resolver una referencia ambigua.
 {mail_rule}
@@ -315,9 +316,13 @@ async def investigate(client, persona, card, previous, turn, stats, mail=None):
     start=time.monotonic()
     trace, pool, seen = [], [], set()
     if (mail is None or not mail.explicit) and not turn.document and not turn.route:
+        if mail is None and cortesia.kind(turn.text):
+            # No enviar expediente ni herramientas al modelo ante una cortesía inequívoca.
+            stats.update(scope="conversar",social=True,decision_ms=0,operations=0)
+            return direct_messages(persona,turn.text,social=True),"",[],[]
         scope=await decide_scope(client,turn,stats)
-        if scope=="conversar" and previous:
-            # Una rectificación breve puede parecer una presentación aislada.
+        if scope=="conversar":
+            # La decisión del modelo nunca basta para tratar un relato como saludo.
             scope=stats["scope"]="evaluar_contexto"
         if scope=="preparar_expediente":
             stats["orientation"]=True
