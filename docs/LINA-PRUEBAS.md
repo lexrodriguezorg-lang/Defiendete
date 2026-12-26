@@ -15,3 +15,9 @@ El informe LINA-03-*.jsonl queda en el clon, excluido de Git. Contiene metadatos
 Revisar la respuesta directa y la integrada a la misma presentación. Verificar identidad y ausencia de investigación innecesaria. Revisar los 13 turnos del fondo, la corrección del día 8 al 18, la clave del aviso posterior al carácter 3200, la ausencia de vínculo procesal asumido, las fuentes frente a los textos efectivamente recuperados y la separación de actuaciones y ciudadanos. Comprobar que una consulta sin resultados no se presente como verificación. Revisar manualmente riesgos, pertinencia, naturalidad y afirmaciones sobre precios o trámites. Un informe sin alertas automáticas no equivale a aprobación.
 
 Las métricas separan decisión y respuesta, primera salida visible, tokens, velocidad de generación final, RAM del servidor y del sistema, y VRAM reportada por Ollama si está disponible. Son muestras, no picos. No hay mediciones actuales del equipo de Dirección.
+
+## Verificación 04
+
+En Linux pasaron 36 pruebas de backend, 5 del actualizador y 3 del lector de flujo. Se revisó además la construcción del contexto de las 17 entradas del informe 03, sin realizar inferencias ni publicar el informe. Se comprobó que la fecha corregida permaneciera disponible y que cinco diagnósticos observados no entraran en el contexto reconstruido. La prueba de SQLite descartó un cargo de secretario ejecutivo al buscar título ejecutivo. El lector alcanzó el marcador del final del adjunto largo de prueba.
+
+Para conversar se usa INICIAR.cmd sin argumentos. La batería opcional con --test guarda ahora LINA-04-*.jsonl. No se ejecutó la batería 04 en Windows ni se midió la calidad de las respuestas de Gemma 04. Los resultados de 03 no validan 04.

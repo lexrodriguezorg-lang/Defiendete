@@ -95,3 +95,19 @@ class RetrievalTests(unittest.TestCase):
         self.assertNotIn("Bicentenario",str(prompt))
         self.assertNotIn(QUESTION,str(prompt))
         self.assertIn("Cedro 84",str(prompt))
+
+class PreciseSearch(unittest.TestCase):
+    def test_no_unrelated_executive(self):
+        from central_juridica import Central
+        with tempfile.TemporaryDirectory() as root:
+            with closing(sqlite3.connect(Path(root)/"biblioteca_juridica.sqlite3")) as c,c:
+                c.executescript("""
+                CREATE TABLE normas(archivo,sha256);
+                CREATE TABLE revisiones_normativas(archivo,estado,fundamento,fuente);
+                CREATE VIRTUAL TABLE buscador USING fts5(archivo,contenido);
+                INSERT INTO normas VALUES ('A',''),('B','');
+                INSERT INTO buscador VALUES ('A','Secretario ejecutivo del despacho');
+                INSERT INTO buscador VALUES ('B','Artículo 422. Título ejecutivo.');
+                """)
+            hits=Central(root).search("título ejecutivo",precise=True)
+            self.assertEqual([h["archivo"] for h in hits],["B"])

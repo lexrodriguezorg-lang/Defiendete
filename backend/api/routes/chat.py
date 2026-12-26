@@ -187,9 +187,9 @@ async def generate(turn, owner, card, previous, base):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
+            value=dict(protocol=4,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted)
             if os.getenv("LINA_VALIDATION")=="1":
-                value["metrics"]=dict(stats)
+                value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
             stats["result"]="ok"
             yield event(done=True,revision=turn.revision+1,hits=hits)

@@ -66,7 +66,7 @@ def index(path, stamp):
     return [(str(x["source"])[:150], x["text"][:1500]) for x in
             json.loads(path.read_text(encoding="utf-8-sig"))["items"]]
 
-def search(q):
+def search(q, *, precise=False):
     try:
         p=locate()
     except ValueError:
@@ -74,7 +74,7 @@ def search(q):
     try:
         if p and p.is_file() and p.suffix==".sqlite3":
             source="Biblioteca SQLite"
-            rows=Central(p.parent).search(q,limit=3)
+            rows=Central(p.parent).search(q,limit=3,precise=precise)
             hits=[(x['archivo'],x['fragmento']) for x in rows]
         elif p and p.is_file() and p.suffix==".json":
             source="Índice local · búsqueda por palabras"
@@ -88,13 +88,15 @@ def search(q):
         else:
             return "Biblioteca local sin conectar", []
         results=[{"source":str(n)[:160],"text":t[:780]} for n,t in hits if t and t.strip()]
+        if precise and source!="Biblioteca SQLite":
+            results=[h for h in results if relevant(q,h)]
         return source+(" · sin coincidencias" if not results else " · "+str(len(results))+" fragmentos"),results
     except Exception as e:
         return "Biblioteca no disponible ("+type(e).__name__+")", []
 
 
 def retrieve(text, previous):
-    """Única entrada a la biblioteca desde el chat. No se usa el título ni la respuesta anterior."""
+    """Compatibilidad histórica 02. Fuera de la ruta de conversación."""
     q = query(text, previous)
     if not q:
         return "", []

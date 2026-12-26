@@ -42,3 +42,47 @@ class Tools(unittest.TestCase):
     def test_dimension(self):
         with self.assertRaises(ValueError):
             cosine([1],[1])
+
+
+class Recovery(unittest.TestCase):
+    def test_permissions_by_available_data(self):
+        from agents.investigacion import available, DOCUMENT_TOOLS
+        self.assertFalse(DOCUMENT_TOOLS.intersection(available([],[],[])))
+        self.assertIn("leer_documento",available(["D1"],[],[]))
+        for tool in ("servicios","cronologia","cifras","leer_documento"):
+            self.assertNotIn(tool,available(["D1"],[{}],[{"tool":tool}]))
+
+    def test_late_document_marker(self):
+        doc="Inicio\n"+"Espacio de control. "*210+"\nAviso de cobro del 5 de mayo. Código CEDRO-48"
+        _,parts=execute(Decision(tool="leer_documento",query="",referencias=[]),[],doc,0)
+        self.assertIn("CEDRO-48",parts[-1]["text"])
+
+    def test_old_protocol_and_memory(self):
+        old=[dict(text=f"Declaración {i}",answer="Z"*1500,research=[]) for i in range(13)]
+        old[2]["text"]="Corrijo el dato, fue el 18 de abril."
+        prompt=messages("L"*5329,{},old,"¿Qué fecha corregí?",[],"")
+        self.assertIn("18 de abril",str(prompt))
+        self.assertNotIn("ZZZZ",str(prompt))
+
+    def test_isolated_decision(self):
+        from agents.investigacion import planning_request
+        from types import SimpleNamespace
+        event={"tool":"servicios","estado":"Límite de investigación alcanzado","query":"","resultados":[]}
+        req=planning_request({},[],SimpleNamespace(text="Mensaje"),[],[event],[],False)
+        self.assertNotIn(event["estado"],str(req))
+        self.assertNotIn("servicios",req["format"]["properties"]["tool"]["enum"])
+        self.assertNotIn("referencias",req["format"]["required"])
+        self.assertEqual(messages("L"*5329,{},[],"Mensaje",[],"")[-1]["content"],"Mensaje")
+
+    def test_no_argument_tools(self):
+        from agents.investigacion import validated
+        import json
+        for name in ["cifras","servicios","cronologia"]:
+            action=validated(json.dumps({"tool":name,"query":"ordenar"}),[name])
+            self.assertEqual(action.query,"")
+
+    def test_reference_boundaries(self):
+        from agents.investigacion import select
+        refs=[dict(source="A",text="x",tipo="biblioteca")]
+        self.assertEqual(select(refs,[0,1,1,2]),refs)
+        self.assertEqual(select(refs,[]),[])

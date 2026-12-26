@@ -18,3 +18,7 @@
 - cronologia permite consultar declaraciones de la ventana por número inicial. servicios entrega el catálogo preliminar sin precios.
 
 No hay conexión automática a Fiscalía, Rama Judicial ni servicios de pago. No se han verificado el Modelfile del disco, el tamaño efectivo del corpus, los índices ni la ejecución de BGE-M3 en el equipo.
+
+## Cambios vigentes en 04
+
+Se incorpora leer_documento para que Lina pueda elegir leer el último adjunto sin adivinar su identificador ni su página. En documentos largos devuelve los dos primeros bloques y los dos últimos. La búsqueda y lectura de páginas siguen disponibles para el centro. Los tipos de evidencia distinguen biblioteca, adjunto, inventario, declaración y catálogo. En SQLite la consulta del agente usa frase para expresiones de hasta dos términos y proximidad para consultas extensas. Puede perder coincidencias y no certifica pertinencia jurídica. La elección de investigar no consulta listas de palabras.

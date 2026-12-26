@@ -9,12 +9,16 @@ class Central:
  def __init__(self,base=BASE): self.base=Path(base)
  def connect(self):
   c=sqlite3.connect((self.base/'biblioteca_juridica.sqlite3').resolve().as_uri()+'?mode=ro',uri=True);c.row_factory=sqlite3.Row;return c
- def search(self,q,limit=5):
+ def search(self,q,limit=5,*,precise=False):
   words=list(dict.fromkeys(re.findall(r'\w+',q.lower())))[:12]
   words=[w for w in words if (len(w)>2 or w.isdigit()) and w not in {'que','para','como','del','los','las','una','por','con','tengo','puedo','sobre'}]
   if not words:return []
+  expression=' OR '.join('"'+w+'"' for w in words)
+  if precise:
+   terms=re.findall(r'\w+',q.lower())[:12]
+   expression='"'+' '.join(terms)+'"' if len(terms)<=2 else 'NEAR('+' '.join('"'+w+'"' for w in words)+', 10)'
   with closing(self.connect()) as c:
-   rows=c.execute('''SELECT b.archivo, snippet(buscador,1,'','',' … ',70) fragmento, r.estado, r.fundamento,r.fuente FROM buscador b JOIN normas n ON n.archivo=b.archivo LEFT JOIN revisiones_normativas r ON r.archivo=b.archivo WHERE buscador MATCH ? ORDER BY bm25(buscador) LIMIT 30''',(' OR '.join('"'+w+'"' for w in words),)).fetchall()
+   rows=c.execute('''SELECT b.archivo, snippet(buscador,1,'','',' … ',70) fragmento, r.estado, r.fundamento,r.fuente FROM buscador b JOIN normas n ON n.archivo=b.archivo LEFT JOIN revisiones_normativas r ON r.archivo=b.archivo WHERE buscador MATCH ? ORDER BY bm25(buscador) LIMIT 30''',(expression,)).fetchall()
   return [{**dict(r),'estado':r['estado'] or 'no_verificada','tipo_evidencia':'fragmento_no_certificado'} for r in rows if (r['estado'] or '').lower() not in BLOCK][:max(1,min(limit,10))]
  def article(self,n,a):
   n=n.upper();a=str(a).upper()

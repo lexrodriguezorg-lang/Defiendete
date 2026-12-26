@@ -1,17 +1,12 @@
-# Lina 03 · Decisión y evidencia
+# Lina 04 · Conversación y evidencia
 
-La referencia es integracion/lina-local-02 en ea32a703daf33c1f835448f5ec3326e417beb11e. La rama de trabajo es ingenieria/lina-recuperacion-03.
+La rama ingenieria/lina-recuperacion-03 continúa desde 2532ed82. El nombre de la rama y de la carpeta de instalación se conservan para permitir la actualización automática. La versión del servidor en /health es 04.
 
-React envía el mensaje, la revisión, el identificador de actuación y el texto aportado. FastAPI obtiene el ciudadano de la sesión, valida su actuación y abre hasta 60 turnos cifrados de esa pareja. El navegador no elige operaciones, historial ni modelo.
+1. FastAPI determina el ciudadano y la actuación desde la sesión. La ventana privada incluye hasta 60 turnos cifrados. No se recibe historial, modelo ni permisos del navegador.
+2. El mismo modelo local lina decide si responde, pide una aclaración o necesita investigar. Su llamada interna usa instrucciones breves, una lista de operaciones disponibles y las ocho últimas declaraciones. No contiene las respuestas anteriores, el título, errores del servidor ni identidad alternativa. Solo esta fase emplea JSON estructurado y temperatura cero.
+3. Las operaciones de documentos solo se ofrecen si hay adjuntos. El ejecutor normaliza argumentos, valida permisos y referencias, descarta duplicados y retira acciones sin parámetros ya ejecutadas. Se permiten tres operaciones como máximo y una última selección. El modelo puede descartar todos los resultados. Una decisión inválida no dispara búsquedas de respaldo.
+4. La generación natural recibe íntegro el SYSTEM de lina, límites breves de acceso y evidencia, la conversación y únicamente los pasajes seleccionados, con su procedencia. No recibe los diagnósticos, planes ni el formato de decisión. Se conserva la temperatura del modelo. El backend mantiene num_ctx 8192 y num_predict 2048 para la respuesta. El Modelfile permanece intacto.
+5. Las declaraciones más antiguas tienen espacio independiente de las respuestas recientes. Las respuestas anteriores al protocolo 04 guardadas con traza 03 se conservan en el historial visible y se excluyen del contexto generado. El presupuesto en caracteres es aproximado. La memoria persistida no equivale a capacidad ilimitada de contexto.
+6. La traza de cada turno completado permanece cifrada. La API de historial la omite. La interfaz recibe referencias y el tipo de fuente. Los controles de salida previos se mantienen para afirmaciones externas y citas inválidas, sin clasificar la intención del usuario.
 
-1. FastAPI lee el SYSTEM completo de lina con /api/show, comprueba familia gemma3 y rechaza modelos remotos o sin instrucciones. No escribe en Ollama. Conserva las instrucciones locales y añade límites de atención y seguridad. El texto final de la integración puede diferir del chat directo.
-2. La misma Lina decide entre responder y usar una herramienta. El esquema JSON se limita a la decisión interna. El título automático y las reglas de rag.intent para clasificar consultas quedan fuera del recorrido del chat.
-3. El ejecutor valida argumentos, no acepta rutas del ciudadano y limita la investigación a cuatro acciones. Después de cada operación, Lina recibe el estado y hasta 350 caracteres por candidato. Puede reformular o seleccionar hasta cuatro referencias. Un error de formato deja el turno sin referencias y queda registrado. No se dispara una consulta de respaldo.
-4. Lina genera texto natural progresivo usando solo las referencias seleccionadas del turno. Los controles de salida bloquean algunas atribuciones y referencias imposibles. No verifican la interpretación del derecho. El historial contiene respuestas anteriores que pueden ser erróneas.
-5. Un turno completado conserva las operaciones, consultas, resultados y selección en el payload cifrado. La API de historial omite research. Los errores de generación no confirman la transacción. El registro operativo conserva métricas y estados.
-
-## Límites
-
-Se mantienen 8192 tokens de contexto y hasta 2048 de respuesta. La decisión tiene hasta 220 tokens. Se respeta la temperatura del modelo. El presupuesto de caracteres es aproximado y no garantiza que Ollama retenga cada token. Se reduce primero el historial y se rechaza una entrada excesiva. La cronología usa declaraciones fechadas, no convierte una respuesta del modelo en una declaración. Las fechas de registro no indican cuándo ocurrieron los hechos.
-
-La base de trabajo predeterminada sigue en LOCALAPPDATA/Defiendete/Lina02 para conservar expedientes. La validación usa una base temporal. Las dos versiones no deben servir simultáneamente en 8010.
+El arranque habitual sirve React y FastAPI desde 127.0.0.1:8010. Conserva la base existente en LOCALAPPDATA/Defiendete/Lina02. La validación automática es opcional y separada del arranque interactivo.

@@ -109,7 +109,7 @@ def running():
         conn.request("GET","/health")
         res = conn.getresponse()
         info=json.loads(res.read(2048))
-        if res.status == 200 and info.get("service")=="defiendete-lina-local" and info.get("version")=="03":
+        if res.status == 200 and info.get("service")=="defiendete-lina-local" and info.get("version")=="04":
             print("Lina ya está abierta. Para actualizarla, ciérrala con Ctrl+C y vuelve a iniciar.")
             webbrowser.open("http://127.0.0.1:8010/caso")
             return True
