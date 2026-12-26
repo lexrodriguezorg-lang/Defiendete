@@ -10,6 +10,7 @@ import socket
 import subprocess
 import threading
 import time
+import webbrowser
 from pathlib import Path
 from contextlib import aclosing
 
@@ -27,10 +28,25 @@ class Invite(BaseModel):
     code: str = Field(pattern=r"^[A-Za-z0-9_-]{43}$")
 
 
-def create_app(origin, code, dist=DIST):
+PORTAL = "https://defiendete-tau.vercel.app"
+PC = "http://127.0.0.1:8010"
+
+
+def invitation(origin,code):
+    if origin == PC:
+        name = "pc"
+    elif re.fullmatch(r"https://[a-z0-9-]{1,63}\.trycloudflare\.com",origin):
+        name = origin.split("//")[1].split(".")[0]
+    else:
+        raise ValueError("Destino de prueba desconocido")
+    return f"{PORTAL}/#prueba={name}.{code}"
+
+
+def create_app(origin, code, dist=DIST, *, web=False):
     from api.routes import workspace, chat, consulta
     app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
     sessions = {}
+    expires = time.monotonic()+8*3600
     waiting = set()
     gate = asyncio.Lock()
     issued = 0
@@ -45,10 +61,27 @@ def create_app(origin, code, dist=DIST):
     @app.middleware("http")
     async def protect(request: Request, call_next):
         h = request.headers
-        if h.get("host") != origin.split("//")[1] or h.get("origin", origin) != origin:
-            return JSONResponse({}, 403)
-        if request.method not in ("HEAD","GET") and h.get("origin") != origin:
-            return JSONResponse({},403)
+        if web and request.url.path.startswith("/api/"):
+            if h.get("host") != origin.split("//")[1] or h.get("origin") != PORTAL:
+                return JSONResponse({},403)
+            if request.method == "OPTIONS":
+                return JSONResponse({},headers={
+                    "Access-Control-Allow-Origin":PORTAL,
+                    "Access-Control-Allow-Methods":"GET, POST, PUT, DELETE",
+                    "Access-Control-Allow-Headers":"authorization, content-type",
+                    "Vary":"Origin", "Access-Control-Max-Age":"300"})
+            if time.monotonic()>expires:
+                return JSONResponse({"detail":"Sesión vencida. Vuelve a abrir el conector."},
+                    401,headers={"Access-Control-Allow-Origin":PORTAL,"Cache-Control":"no-store"})
+        elif web:
+            if h.get("host") != origin.split("//")[1] or request.method!="GET" or request.url.path not in ("/","/caso"):
+                return JSONResponse({},404)
+            return HTMLResponse('<!doctype html><meta charset="utf-8"><title>Defiéndete</title><h1>Conector de prueba activo</h1><p>Abre la invitación que generó Defiéndete en el equipo.</p>',headers={"Cache-Control":"no-store","Content-Security-Policy":"default-src 'none'; frame-ancestors 'none'"})
+        else:
+            if h.get("host") != origin.split("//")[1] or h.get("origin", origin) != origin:
+                return JSONResponse({}, 403)
+            if request.method not in ("HEAD","GET") and h.get("origin") != origin:
+                return JSONResponse({},403)
         if request.method in ("POST","PUT"):
             if h.get("content-type","").split(";")[0] != "application/json":
                 return JSONResponse({}, 403)
@@ -63,6 +96,8 @@ def create_app(origin, code, dist=DIST):
             # BaseHTTPMiddleware reutiliza el cuerpo en caché en call_next.
             request._body = b"".join(chunks)
         response = await call_next(request)
+        if web:
+            response.headers.update({"Access-Control-Allow-Origin": PORTAL, "Vary":"Origin"})
         response.headers.update({
             "Cache-Control":"private, no-store, no-transform",
             "Referrer-Policy":"no-referrer", "X-Robots-Tag":"noindex, nofollow",
@@ -85,7 +120,11 @@ def create_app(origin, code, dist=DIST):
             raise HTTPException(429,"Se agotaron los diez accesos de esta prueba.")
         issued += 1
         token = secrets.token_urlsafe(32)
+        # El modo web solo se ejecuta en la base temporal. No emite JWT ni admite cuentas reales.
         user = consulta.visitor()
+        if web:
+            user = dict(nombre="Sesión de prueba",role="ciudadano",guest=False,
+                        email=secrets.token_hex(16)+"@piloto.invalid")
         sessions["Bearer "+token] = dict(user=user, turns=0, writes=0)
         return dict(user=user,access_token=token)
 
@@ -101,6 +140,8 @@ def create_app(origin, code, dist=DIST):
 
     @app.post("/api/auth/continuar")
     async def continue_case(body: consulta.Access, request: Request, data=Depends(guest)):
+        if web:
+            raise HTTPException(403,"La prueba no necesita credenciales.")
         data["attempts"]=data.get("attempts",0)+1
         if data["attempts"]>6:
             raise HTTPException(429,"Demasiados intentos de acceso.")
@@ -164,7 +205,7 @@ def create_app(origin, code, dist=DIST):
                 if gate.locked():
                     yield chat.event(progress="Tu pregunta está en cola. Mantén esta pestaña abierta.")
                 async with gate:
-                    yield chat.event(progress="Lina está revisando tu consulta…")
+                    yield chat.event(progress="Revisando tu consulta…")
                     async with aclosing(result.body_iterator) as events:
                         async for event in events:
                             state = json.loads(event)
@@ -205,7 +246,34 @@ def binary(folder):
         return path
 
 
-def serve(folder):
+def open_portal(origin,code):
+    url=invitation(origin,code)
+    print("\nAbriendo Defiéndete. Sesión temporal para pruebas sin datos personales.")
+    if origin!=PC:
+        print("Acceso móvil temporal por Cloudflare. Solo comparte esta invitación con personas de confianza.")
+    print("Abre el enlace completo si no aparece la página. Ctrl+C para detener.\n"+url,flush=True)
+    webbrowser.open(url)
+
+
+def serve_pc():
+    code=secrets.token_urlsafe(32)
+    app=create_app(PC,code,web=True)
+    def ready():
+        with httpx.Client(timeout=1,trust_env=False) as c:
+            for _ in range(70):
+                try:
+                    if "Conector de prueba activo" in c.get(PC+"/").text:
+                        open_portal(PC,code)
+                        return
+                except httpx.HTTPError:
+                    pass
+                time.sleep(.15)
+    threading.Thread(target=ready,daemon=True).start()
+    uvicorn.run(app,host="127.0.0.1",port=8010,proxy_headers=False,access_log=False,
+        log_level="warning",limit_concurrency=48,timeout_graceful_shutdown=5)
+
+
+def serve(folder, *, web=False):
     executable = binary(Path(os.environ["LOCALAPPDATA"])/"Defiendete"/"Tunel")
     with socket.socket() as sock:
         sock.bind(("127.0.0.1",0))
@@ -232,7 +300,7 @@ def serve(folder):
             if not origin:
                 raise RuntimeError("Cloudflare no abrió el túnel. Verifica la conexión y vuelve a iniciar.")
             code = secrets.token_urlsafe(32)
-            app = create_app(origin,code)
+            app = create_app(origin,code,web=web)
             server = uvicorn.Server(uvicorn.Config(app,proxy_headers=False,access_log=False,
                 log_level="warning",limit_concurrency=48,timeout_graceful_shutdown=5))
 
@@ -243,6 +311,10 @@ def serve(folder):
                             break
                         try:
                             r = client.get(origin+"/caso")
+                            if web and r.status_code==200 and "Conector de prueba activo" in r.text:
+                                open_portal(origin,code)
+                                proc.wait()
+                                break
                             if r.status_code==200 and 'name="lina-piloto"' in r.text:
                                 print("\nENLACE PARA COMPARTIR (incluye todo después de #)\n"+
                                       origin+"/caso#invitar="+code+

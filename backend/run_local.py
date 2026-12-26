@@ -104,10 +104,13 @@ def start():
     os.environ["LINA_REPORT"]=str(ROOT/"ESTADO-LINA.txt")
     os.chdir(ROOT/"backend")
     test="--test" in sys.argv
+    web=os.getenv("DEF_WEB","").lower()
+    if web in ("1","movil"):
+        os.environ["LINA_PILOTO"]="1"
     if not test and os.getenv("LINA_PILOTO")=="1":
         global DATA
         import tempfile
-        from piloto import serve
+        from piloto import serve, serve_pc
         with tempfile.TemporaryDirectory() as temp:
             DATA=Path(temp)
             configure(Fernet.generate_key().decode(),secrets.token_hex(40))
@@ -117,7 +120,10 @@ def start():
                 with httpx.Client(timeout=8,trust_env=False) as c:
                     local_model(c)
                 print("Preparando el acceso de invitados…")
-                serve(temp)
+                if web=="1":
+                    serve_pc()
+                else:
+                    serve(temp,web=web=="movil")
             finally:
                 stop()
         return

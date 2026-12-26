@@ -282,7 +282,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 try:
                     if cited or route or recovering:
                         if not recovering:
-                            yield event(progress="Organizando el expediente y la estrategia…" if route else "Comprobando citas…")
+                            yield event(progress="Preparando tu orientación inicial…" if route else "Comprobando citas…")
                         frame=(await c.post("/api/chat",json=data)).raise_for_status().json()
                         if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done")
                             or frame.get("message",{}).get("tool_calls") or frame.get("error")):
