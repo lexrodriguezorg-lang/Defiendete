@@ -42,3 +42,7 @@ Conectar o reconectar abre los ajustes. Gmail conectado identifica una sesión v
 ## Integración 09
 
 La conexión y el permiso de un solo envío siguen separados. Usar Gmail activa el permiso. Se puede repetir la última pregunta sin adjunto desde Revisar en Gmail si el turno carece de estado de Gmail y no hay borrador. Las fuentes muestran su tipo antes de abrirlas. Una declaración procede del historial.
+
+## Integración 10
+
+Después de un bloqueo sin permiso de correo, el ciudadano con cuenta vinculada puede reenviar el borrador autorizando una lectura puntual. Se indica por separado si el control detectó una gestión o enlace, una atribución de identidad o una referencia inválida. El motivo identifica la regla activada y no demuestra que el modelo haya mentido.

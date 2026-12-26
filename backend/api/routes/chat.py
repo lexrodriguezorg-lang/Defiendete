@@ -284,7 +284,8 @@ async def generate(turn, owner, card, previous, base, mail=None):
                                     break
                             else: raise Incomplete
                     break
-                except Unsupported:
+                except Unsupported as rejection:
+                    stats["validation_reason"]=rejection.reason
                     stats["validation_failures"]=attempt+1
                     if attempt:
                         if not cited:
@@ -304,7 +305,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 stats["model_vram_bytes"]=next(x["size_vram"] for x in ps if x["name"] in {"lina","lina:latest"})
             except Exception:
                 pass
-            value=dict(protocol=8,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
+            value=dict(protocol=10,evidence_only=evidence_only,recorded_at=int(time.time()),research=trace,text=turn.text,document=turn.document,answer=answer,hits=hits,source=source,windowed=omitted,mail_status=mail_status)
             if os.getenv("LINA_VALIDATION")=="1":
                 value["metrics"]=dict(stats,result="ok")
             save(owner,turn.thread,turn.revision,str(turn.request),value)
@@ -314,7 +315,12 @@ async def generate(turn, owner, card, previous, base, mail=None):
         stats["result"]=type(exc).__name__
         detail="No se completó el turno. Recarga el historial antes de reintentar."
         if isinstance(exc,Unsupported):
-            detail="Lina no pudo respaldar su respuesta tras dos intentos. Tu mensaje quedó en el editor."
+            detail={"gestion":"La respuesta contenía una gestión o enlace que no se pudo verificar.",
+                    "identidad":"La respuesta atribuía a Lina un cargo sin respaldo.",
+                    "referencia":"La respuesta citaba una fuente que no estaba disponible."}.get(exc.reason,"La respuesta carecía de respaldo suficiente.")
+            if mail is None:
+                detail+=" Este envío no incluyó acceso a Gmail."
+            detail+=" Tu mensaje sigue en el editor."
         elif isinstance(exc,httpx.HTTPError):
             detail="No se pudo completar la conexión con Lina en Ollama. Revisa el arranque."
         elif isinstance(exc,Incomplete):

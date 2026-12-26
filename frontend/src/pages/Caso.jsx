@@ -23,6 +23,7 @@ export default function Caso() {
   const [ready,setReady] = useState(false)
   const [mail,setMail]=useState(null)
   const [useMail,setUseMail]=useState(false)
+  const [retryMail,setRetryMail]=useState(false)
   const [needsMail,setNeedsMail]=useState(false)
   const [sendingMail,setSendingMail]=useState(false)
   const [mailBusy,setMailBusy]=useState(false)
@@ -55,7 +56,7 @@ export default function Caso() {
   useEffect(()=>{
     const ctrl=new AbortController()
     active.current=ctrl
-    setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null);setUseMail(false)
+    setRetryMail(false);setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null);setUseMail(false)
     api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
     }).catch(()=>{if(!ctrl.signal.aborted)setMailError('Gmail no está disponible.')})
@@ -130,7 +131,7 @@ export default function Caso() {
     if(repeat&&(draft||doc))return
     if(!text || busy || mailBusy || !ready || inFlight.current)return
     const signal=active.current.signal
-    follow.current=true;inFlight.current=true;setSendingMail(authorized);setNeedsMail(false);setUseMail(false)
+    follow.current=true;inFlight.current=true;setSendingMail(authorized);setRetryMail(false);setNeedsMail(false);setUseMail(false)
     let id=thread, created=false
     const request=crypto.randomUUID()
     setError('');setBusy(true);setPending({text,answer:'',source:'Preparando el turno…'})
@@ -157,7 +158,7 @@ export default function Caso() {
       }
     }catch(e){
       if(signal.aborted)return
-      setDraft(text);setError(e.message)
+      setRetryMail(!authorized);setDraft(text);setError(e.message)
       if(authorized)try{
         const state=await (await api('gmail/status',{signal})).json()
         if(!signal.aborted)setMail(state)
@@ -172,7 +173,7 @@ export default function Caso() {
       if(!signal.aborted){setSendingMail(false);setBusy(false);setPending(null)}
     }
   }
-  const inputProps={value:draft,onChange:e=>{setNeedsMail(false);setDraft(e.target.value)},maxLength:4500,disabled:busy||!ready,
+  const inputProps={value:draft,onChange:e=>{setNeedsMail(false);setRetryMail(false);setDraft(e.target.value)},maxLength:4500,disabled:busy||!ready,
     onKeyDown:e=>{if(e.key==='Enter'&&!e.shiftKey&&!e.nativeEvent.isComposing){e.preventDefault();send()}}}
   const locked=busy||!ready||mailBusy
   const gmail=mail?.account
@@ -239,6 +240,8 @@ export default function Caso() {
       </div>
       <div className="ln-column ln-bottom">
         {error && <div role="alert" className="ln-alert">{error}
+          {retryMail && gmail && ready && draft.trim() && !useMail &&
+            <button className="ln-review" disabled={locked} onClick={()=>send(null,true)}><GmailMark connected/>Enviar con Gmail · solo esta vez</button>}
           <button onClick={()=>ready?setError(''):window.location.reload()}>{ready?'Cerrar':'Recargar'}</button></div>}
         {needsMail && <div className="ln-permission" role="status">
           <span>Lina solicita acceso de solo lectura para esta pregunta. Aún no ha consultado Gmail.</span>
@@ -262,7 +265,7 @@ export default function Caso() {
             <button className="ln-send" aria-label={useMail?'Enviar y revisar Gmail':'Enviar mensaje'} disabled={locked||!draft.trim()} onClick={()=>send()}><ArrowUp/></button>
           </div>
         </div>
-        <small role="status">{sendingMail?'Gmail autorizado para este envío':useMail?'Solo lectura para este mensaje · '+gmail:gmail?'Gmail conectado · Pulsa Usar Gmail para incluirlo en el envío.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
+        <small role="status">{sendingMail?'Gmail autorizado para este envío':useMail?'Solo lectura para este mensaje · '+gmail:gmail?'Este mensaje se enviará sin Gmail. Pulsa Usar Gmail para activarlo.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
       </div>
     </main>
     <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">

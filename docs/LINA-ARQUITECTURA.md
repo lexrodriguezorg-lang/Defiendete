@@ -34,3 +34,7 @@ El estado de conexión se consulta al iniciar, al recuperar el foco y cada 30 se
 ## Integración 09 · Solicitud de permiso
 
 Sin autorización, el planificador puede pedir permiso mediante solicitar_gmail. Esta operación no consulta el buzón ni guarda una respuesta. El editor conserva el mensaje. El ciudadano puede autorizar una vez o cancelar. Cuando pide explícitamente revisar Gmail, Lina elige entre formular la búsqueda y pedir un dato para delimitarla. Las operaciones posteriores dependen de los resultados y de su selección. Si no hay búsqueda se informa de ello sin producir un resumen del historial en su lugar.
+
+## Integración 10 · Alcance del turno
+
+En mensajes sin permiso de correo ni documento nuevo, el propio modelo decide sobre el mensaje aislado si basta conversar, si necesita evaluar el contexto o si debe pedir permiso para Gmail. En conversación independiente se usa la personalidad original completa y el mensaje, sin ficha, historial, herramientas ni fuentes. Pedir permiso nunca concede lectura. Los envíos con permiso explícito siguen el ciclo de investigación de correo. No se añadieron listas de palabras.

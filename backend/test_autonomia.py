@@ -102,8 +102,8 @@ class Continuidad06(unittest.TestCase):
         import json
         from types import SimpleNamespace
         from agents.investigacion import planning_request
-        rows = [{"text":str(i),"protocol":8} for i in range(11)]
-        rows.append({"text":"B"*700+" La fecha es tentativa.", "protocol":8})
+        rows = [{"text":str(i),"protocol":10} for i in range(11)]
+        rows.append({"text":"B"*700+" La fecha es tentativa.", "protocol":10})
         req = planning_request({},rows,SimpleNamespace(text="¿Qué sigue?"),[],[],[],False)
         data = json.loads(req["messages"][1]["content"])
         self.assertEqual(len(data["declaraciones"]),12)
@@ -111,7 +111,7 @@ class Continuidad06(unittest.TestCase):
         self.assertNotIn("buscar_correo",req["format"]["properties"]["tool"]["enum"])
 
     def test_current_context(self):
-        rows = [{"text":"Aporte", "protocol":8,"research":[], "answer":"C"*700+" cierre"}]
+        rows = [{"text":"Aporte", "protocol":10,"research":[], "answer":"C"*700+" cierre"}]
         result = messages("Original",{},rows,"Otra aclaración",[],"")
         self.assertEqual(result[-2]["role"],"assistant")
         self.assertTrue(result[-2]["content"].endswith(" cierre"))
@@ -122,3 +122,31 @@ class Continuidad06(unittest.TestCase):
         systems=[messages("Original",{},[],q,[],"")[0] for q in inputs]
         self.assertEqual(systems[0],systems[1])
         self.assertEqual(systems[1],systems[2])
+
+
+class IsolatedContext(unittest.TestCase):
+    def test_independent_response(self):
+        from agents.assistant import direct_messages
+        original = "L"*4500+"FINAL"
+        data=direct_messages(original,"Mensaje actual")
+        self.assertEqual(len(data),2)
+        self.assertTrue(data[0]["content"].startswith(original))
+        self.assertEqual(data[1],{"role":"user","content":"Mensaje actual"})
+        self.assertNotIn("Gmail",data[0]["content"])
+
+    def test_same_scope_choices_for_every_message(self):
+        from types import SimpleNamespace
+        from agents.investigacion import scope_request
+        requests=[scope_request(SimpleNamespace(text=t)) for t in
+                  ("hola lina","le doy acceso","¿recuerdas lo anterior?")]
+        self.assertTrue(all(r["format"]==requests[0]["format"] for r in requests))
+        self.assertTrue(all(len(r["messages"])==2 for r in requests))
+        self.assertEqual(set(requests[0]["format"]["properties"]["accion"]["enum"]),
+                         {"conversar","evaluar_contexto","solicitar_gmail"})
+
+    def test_rejection_category(self):
+        from agents.assistant import Unsupported,check
+        for raw,reason in [("[5]","referencia"),("He consultado el portal","gestion")]:
+            with self.assertRaises(Unsupported) as ctx:
+                check(raw,0)
+            self.assertEqual(ctx.exception.reason,reason)

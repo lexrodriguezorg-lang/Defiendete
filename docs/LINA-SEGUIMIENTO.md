@@ -35,3 +35,7 @@ La captura 07 confirma el bloqueo de una salida, sin mostrar el fragmento, la cu
 ## Integración 09
 
 En el ejemplo comunicado por Dirección faltaba un estado de lectura y había una fuente sin desplegar. El botón conectado por sí solo no permite reconstruir el permiso del turno anterior. Se evita prometer una búsqueda no realizada y se ofrece una acción explícita para iniciarla. Se mantiene Gemma sin cambios.
+
+## Integración 10
+
+La captura de la 09 mostró que un saludo arrastró el caso anterior y una petición posterior quedó retenida. No se conoce la frase que activó el filtro. La nueva decisión de alcance añade una llamada local en turnos ordinarios. Se conservan las declaraciones y las conversaciones guardadas. Las respuestas anteriores al protocolo 10 no se usan como ejemplos de investigación.

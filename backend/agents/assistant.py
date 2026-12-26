@@ -51,6 +51,12 @@ def claims(process):
         if process.get(k) and process[k] not in ("Por confirmar","Por verificar")}
 
 
+def direct_messages(persona, text):
+    return [{"role":"system","content":persona+
+             "\nResponde naturalmente al mensaje actual, con brevedad. No presupongas un asunto pendiente ni inventes datos o gestiones."},
+            {"role":"user","content":text}]
+
+
 def messages(persona, process, previous, text, hits, document):
     system = "\n".join((persona, LIMITS, DIALOGUE))
     if not any(h.get("gmail_id") for h in hits):
@@ -76,7 +82,7 @@ def messages(persona, process, previous, text, hits, document):
         raise ValueError("Contexto excesivo")
     recent = []
     for p in reversed(pairs):
-        if "research" in p and p.get("protocol") != 8:
+        if "research" in p and p.get("protocol") != 10:
             break
         q, a = p["text"], p.get("answer","")
         if not a or len(q)+100 > budget*0.65:
@@ -107,19 +113,21 @@ def messages(persona, process, previous, text, hits, document):
 
 
 class Unsupported(Exception):
-    pass
+    def __init__(self,reason="evidencia"):
+        self.reason=reason
+        super().__init__(reason)
 
 def check(text, count):
     if misattributed(text):
-        raise Unsupported
+        raise Unsupported("identidad")
     # Control conservador por oración antes de emitir. No verifica el fondo jurídico.
     s = ''.join(c for c in unicodedata.normalize('NFKD',text.lower())
                 if not unicodedata.combining(c) and unicodedata.category(c) != 'Cf')
     s = re.sub(r'[*_`#~]|\s+', lambda m: ' ' if m[0].isspace() else '', s)
     s = re.sub(r'\bno (?:puedo consultar|puedo acceder|puedo verificar en|he consultado|he verificado)\b', '', s)
     if re.search(r'\b(?:consulte|consultamos|verifique|verificamos|confirme|comprobe|busque|encontre|accedi|revise en|ejecute|envie|radique|llame|descargue|obtuve|he (?:consultado|verificado|buscado|accedido|encontrado|ejecutado|confirmado|revisado|enviado)|(?:voy a|puedo) (?:consultar|acceder|verificar en)|se (?:ha )?(?:consulto|consultado|verifico|verificado)|(?:el portal|la rama judicial|la fiscalia|el sistema) (?:muestra|informa|reporta|confirma|indica)|segun (?:el portal|la consulta|el sistema)|(?:el proceso|la denuncia|el radicado) (?:figura|aparece|esta registrado))\b|https?://|<tool|tool_calls',s):
-        raise Unsupported
+        raise Unsupported("gestion")
     if re.search(r'\b(?:tras|despues de|al|acabo de) (?:consultar|verificar|revisar|acceder|buscar)|\b(?:he|hemos) (?:realizado|hecho) (?:una |la )?(?:consulta|busqueda)|\b(?:use|utilice|active) (?:una |la )?(?:herramienta|api)|\b(?:segun|de acuerdo con) (?:la fiscalia|la rama judicial|los registros)|\b(?:consulta|busqueda) (?:realizada|exitosa|completada)|\b(?:ya |te )?(?:consulte|accedi)\b',s):
-        raise Unsupported
+        raise Unsupported("gestion")
     if any(not 1 <= int(n) <= count for n in re.findall(r'\[(\d+)\]',s)):
-        raise Unsupported
+        raise Unsupported("referencia")

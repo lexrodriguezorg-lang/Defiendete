@@ -9,7 +9,7 @@ from pathlib import Path
 from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
-from agents.assistant import messages, claims, excerpt, misattributed
+from agents.assistant import direct_messages, messages, claims, excerpt, misattributed
 from agents.catalogo import CATALOGO
 from agents.correo import MAIL, failure_reason, direct_mail
 from central_juridica import Central
@@ -233,7 +233,7 @@ def planning_request(card, previous, turn, docs, trace, pool, final, mail=None):
         context["archivos disponibles"] = [
             [code, mail.files[code][3], mail.files[code][1][:80]]
             for code in mail.targets()["leer_adjunto"]]
-    if previous and previous[-1].get("protocol")==8 and not misattributed(previous[-1].get("answer","")):
+    if previous and previous[-1].get("protocol")==10 and not misattributed(previous[-1].get("answer","")):
         context["última intervención de Lina (no es evidencia)"]=excerpt(previous[-1].get("answer",""),320)
     if final:
         del props["query"]
@@ -266,9 +266,46 @@ def select(pool, refs):
     return [pool[i-1] for i in dict.fromkeys(refs) if 1<=i<=len(pool) and readable(pool[i-1])]
 
 
+def scope_request(turn):
+    # Esta decisión se toma antes de revelar el expediente al modelo.
+    actions=["conversar","evaluar_contexto","solicitar_gmail"]
+    return {"model":"lina","stream":False,
+            "format":{"type":"object","additionalProperties":False,"required":["accion"],
+                      "properties":{"accion":{"type":"string","enum":actions}}},
+            "messages":[{"role":"system","content":"""Decide qué necesita el mensaje actual, sin contestarlo.
+conversar: interacción social, presentación o conversación independiente. No retomes otros asuntos.
+evaluar_contexto: requiere entender un caso, recordar algo, investigar, leer un documento o resolver una referencia ambigua.
+solicitar_gmail: la persona pide revisar el buzón o concede acceso para que tú revises sus comunicaciones. Solo pide permiso, nunca concede acceso.
+Decide por el significado del mensaje. Si la persona ya aporta el texto para analizar, evalúa el contexto."""},
+                        {"role":"user","content":turn.text}],
+            "options":{"num_ctx":8192,"num_predict":48,"temperature":0}}
+
+
+async def decide_scope(client,turn,stats):
+    request=scope_request(turn)
+    frame=(await client.post("/api/chat",json=request)).raise_for_status().json()
+    if (frame.get("model") not in ("lina","lina:latest") or not frame.get("done") or
+            frame.get("done_reason") not in (None,"stop") or frame.get("message",{}).get("tool_calls")):
+        raise ValueError("Decisión inicial incompleta")
+    obj=json.loads(frame["message"]["content"])
+    if not isinstance(obj,dict) or obj.get("accion") not in request["format"]["properties"]["accion"]["enum"]:
+        raise ValueError("Decisión inicial inválida")
+    stats["scope"]=obj["accion"]
+    for field in ("eval_count","prompt_eval_count","eval_duration"):
+        stats["decision_"+field]=frame.get(field) or 0
+    return obj["accion"]
+
+
 async def investigate(client, persona, card, previous, turn, stats, mail=None):
     start=time.monotonic()
     trace, pool, seen = [], [], set()
+    if mail is None and not turn.document:
+        scope=await decide_scope(client,turn,stats)
+        if scope!="evaluar_contexto":
+            stats.update(decision_ms=round((time.monotonic()-start)*1000),operations=0)
+            if scope=="solicitar_gmail":
+                return [],"",[],[{"tool":"solicitar_gmail"}]
+            return direct_messages(persona,turn.text),"",[],[]
     docs=[f"D{i}" for i,x in enumerate([*previous,{"document":turn.document}],
           turn.revision-len(previous)+1) if x.get("document")]
     chosen=[]
