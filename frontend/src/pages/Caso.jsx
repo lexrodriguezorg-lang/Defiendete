@@ -2,10 +2,14 @@ import {readDraft, clearDraft} from './draft'
 import { useState, useEffect, useRef } from 'react'
 import { Link, useLocation, useNavigate } from 'react-router-dom'
 import { useAuth, pilot } from '../context/AuthContext'
-import { ArrowUp, Scale, Paperclip, Mail, FolderOpen, SquarePen, LogOut, Menu, X, BookOpen, ShieldCheck, Check, ChevronDown, MessageSquare } from 'lucide-react'
+import { ArrowUp, ArrowRight, ArrowUpRight, Search, Paperclip, Mail, FolderOpen, SquarePen, LogOut, Menu, X, BookOpen, ShieldCheck, Check, ChevronDown, MessageSquare } from 'lucide-react'
 import Logo from '../components/ui/Logo'
 import { stream } from './linaStream'
 import './Caso.css'
+
+function caseUrl(id,tab='estrategia') {
+  return '/dashboard/usuario?caso='+encodeURIComponent(id)+'&vista='+tab
+}
 
 export default function Caso() {
   const { user, logout, first, clearFirst, claim } = useAuth()
@@ -22,7 +26,7 @@ export default function Caso() {
     const result=await claim({...values,mode:gate.mode,thread:gate.thread})
     if(result.ok){
       setGate(null)
-      navigate(result.thread?'/dashboard/usuario?caso='+encodeURIComponent(result.thread):'/caso',{replace:true})
+      navigate(result.thread?caseUrl(result.thread):'/dashboard/usuario?vista=chats',{replace:true})
       setSigning(false)
     }
     else {setAccessError(result.error);setSigning(false)}
@@ -51,7 +55,26 @@ export default function Caso() {
   const active = useRef(null)
   const inFlight = useRef(false)
   const [drawer,setDrawer]=useState(false)
+  const entry = !turns.length && !pending
   const [settings,setSettings]=useState(false)
+  const [query,setQuery]=useState('')
+  const composer=useRef(null)
+  const currentThread=workspace?.processes.find(p=>p.id===thread)
+  const primary=currentThread?.kind==='chat'?null:(currentThread?.case_id||currentThread?.id)
+  const caseCard=primary&&workspace?.processes.find(p=>p.id===primary)
+  const chats=workspace?.processes.filter(p=>p.has_chat||p.kind==='chat'||p.id===thread&&turns.length).reverse()||[]
+  const norm=value=>value?.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')||''
+  const visibleChats=chats.filter(chat=>{
+    const parent=workspace.processes.find(p=>p.id===chat.case_id)
+    return norm([chat.title,chat.reference,parent?.title,parent?.reference].join(' ')).includes(norm(query.trim()))
+  })
+  useEffect(()=>{
+    const area=composer.current
+    if(area){area.style.height='auto';area.style.height=area.scrollHeight+'px'}
+  },[draft,entry])
+  useEffect(()=>{
+    if(!busy && !mailBusy && ready && !gate && !settings && !drawer && window.matchMedia('(pointer:fine)').matches)composer.current?.focus({preventScroll:true})
+  },[busy,ready,thread])
   const dialog=useRef(null)
   const follow=useRef(true)
   useEffect(()=>{
@@ -59,7 +82,6 @@ export default function Caso() {
     else dialog.current?.close()
   },[settings])
   useEffect(()=>{if(mailError)setSettings(true)},[mailError])
-  const entry = !turns.length && !pending
   async function api(path,opts={}) {
     const res=await fetch('/api/'+path,{...opts,headers:{Authorization:'Bearer '+user.token,...opts.headers}})
     if (res.status===401) logout()
@@ -76,7 +98,7 @@ export default function Caso() {
     active.current=ctrl
     const newId=new URLSearchParams(location.search).get("nuevo")||""
     setFresh(/^[0-9a-f-]{36}$/.test(newId)?newId:crypto.randomUUID())
-    setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null)
+    setNeedsMail(false);follow.current=true;setDrawer(false);setMail(null);setQuery('');setThread('');setWorkspace(null)
     if(restricted)setMail({})
     else api('gmail/status',{signal:ctrl.signal}).then(r=>r.json()).then(data=>{
       if(!ctrl.signal.aborted)setMail(data)
@@ -86,7 +108,7 @@ export default function Caso() {
     ;(async()=>{
       try {
         const w = await (await api('workspace',{signal:ctrl.signal})).json()
-        const id=user.guest?(w.processes[0]?.id||''):requested??(readDraft(first||location.state?.draftId)?'':w.processes.at(-1)?.id||'')
+        const id=user.guest?(w.processes[0]?.id||''):(requested||'')
         const history=id?await read(id,ctrl.signal):{turns:[]}
         if(ctrl.signal.aborted)return
         setWorkspace(w);setThread(id);setTurns(history.turns);setReady(true)
@@ -200,7 +222,7 @@ export default function Caso() {
           setAccessError('')
           setGate({mode:'register',thread:id})
         }else if(current.organized){
-          navigate('/dashboard/usuario?caso='+encodeURIComponent(id),{replace:true})
+          navigate(caseUrl(id),{replace:true})
         }else if(created)navigate('/caso?actuacion='+encodeURIComponent(id),{replace:true})
       }
     }catch(e){
@@ -232,15 +254,15 @@ export default function Caso() {
   const gmail=mail?.account
   const mailLabel=useMail?'Gmail automático':gmail?'Activar Gmail':mail?.configured?'Reconectar Gmail':'Conectar Gmail'
   return <div className={`ln ${user.guest?"ln-visitor":""} ${entry?"ln-start":""}`} onKeyDown={e=>{if(e.key==='Escape')setDrawer(false)}}>
-    {user.guest && <dialog className="access14" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
+    {user.guest && <dialog className="access14" aria-labelledby="ln-access-title" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
       <button type="button" className="ln-close" disabled={signing} onClick={()=>setGate(null)} aria-label="Cerrar"><X/></button>
-      <h2>{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
-      <p>{gate?.thread?'Entra para guardar la conversación y ver la estrategia preliminar. La orientación es gratuita. El costo de otros servicios depende de las tarifas autorizadas.':'Retoma la conversación que guardaste en tu cuenta.'}</p>
+      <h2 id="ln-access-title">{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
+      <p>{gate?.thread?'Guarda la conversación en tu cuenta para consultar la orientación inicial gratuita. Cualquier servicio adicional se cotiza aparte.':'Retoma la conversación que guardaste en tu cuenta.'}</p>
       {pilot&&<small>Cuenta temporal hasta apagar el piloto. Usa datos ficticios y una contraseña exclusiva.</small>}
       <form onSubmit={enter}>
         {gate?.mode==='register'&&<label>Nombre o alias<input name="nombre" autoComplete="nickname" maxLength={100} required/></label>}
         <label>Correo {pilot?'de prueba':''}<input type="email" name="email" placeholder={pilot?'alias@example.org':''} required autoComplete="email"/></label>
-        <label>Contraseña<input type="password" name="password" placeholder="Mínimo 10 caracteres" required minLength={10} autoComplete={gate?.mode==='login'?'current-password':'new-password'}/></label>
+        <label>Contraseña<input type="password" name="password" placeholder={gate?.mode==='register'?'Mínimo 10 caracteres':''} required minLength={gate?.mode==='register'?10:undefined} autoComplete={gate?.mode==='login'?'current-password':'new-password'}/></label>
         {accessError&&<span role="alert">{accessError}</span>}
         <button disabled={signing} className="ln-review">{signing?'Abriendo…':gate?.mode==='register'?'Crear cuenta y abrir mi panel':gate?.thread?'Abrir mi panel':'Retomar mis consultas'}</button>
       </form>
@@ -251,38 +273,44 @@ export default function Caso() {
       <div className="ln-brand">{pilot?<Logo size={33}/>:<Link to="/"><Logo size={33}/></Link>}
         <button className="ln-mobile" aria-label="Cerrar menú" onClick={()=>setDrawer(false)}><X/></button></div>
       <button className="ln-new" disabled={locked} onClick={()=>choose('')}><SquarePen/>Nueva consulta</button>
-      <Link to={"/dashboard/usuario"+(workspace?.processes.some(p=>p.id===thread&&p.kind!=="chat")?"?caso="+encodeURIComponent(thread):"?vista=casos")}><FolderOpen/>Mis casos</Link>
-      <h2>Consultas recientes</h2>
-      <nav aria-label="Consultas recientes">
-        {workspace?.processes.filter(p=>p.has_chat||p.kind==="chat").slice().reverse().map(p=><button key={p.id} disabled={locked}
+      <Link to="/dashboard/usuario?vista=casos"><FolderOpen/>Mis casos</Link>
+      <div className="ln-history">
+        <Link to="/dashboard/usuario?vista=chats">Conversaciones <ArrowUpRight/></Link>
+        {chats.length>1&&<label><Search/><input aria-label="Buscar conversaciones" type="search" placeholder="Título o radicado" value={query} onChange={e=>setQuery(e.target.value)}/></label>}
+      </div>
+      <nav aria-label="Conversaciones">
+        {visibleChats.map(p=><button key={p.id} disabled={locked}
           aria-current={thread===p.id?'page':undefined} title={p.title} onClick={()=>choose(p.id)}>
           <MessageSquare/><span>{p.title}</span></button>)}
+        {ready&&!visibleChats.length&&<p>{query?'Sin coincidencias.':'Tus consultas aparecerán aquí.'}</p>}
       </nav>
       <footer>
         {!pilot && <><button disabled={mailBusy} onClick={()=>{setDrawer(false);setSettings(true)}}><GmailMark connected={!!gmail}/>Gmail
           <small>{gmail?'Conectado':'Conectar'}</small></button>
         <button disabled={busy||mailBusy} onClick={()=>{logout();navigate('/registro',{replace:true})}}><LogOut/>Cambiar de persona</button></>}
-        <button onClick={logout}>Cerrar sesión</button>
+        <button disabled={busy||mailBusy} onClick={logout}>Cerrar sesión</button>
       </footer>
     </aside></>}
     <main>
       <header>
-        {user.guest?<Logo size={36}/>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
-        <b>Consulta inicial</b>
-        {user.guest?(!turns.length||turns.at(-1)?.locked)&&<button className="ln-access" onClick={()=>{setAccessError('');setGate({mode:'login',thread:turns.at(-1)?.locked?thread:''})}} disabled={busy||!!(turns.length&&!turns.at(-1)?.locked)}>Ingresar</button>:pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
+        {user.guest?<Link aria-label="Defiéndete, inicio" to="/"><Logo size={36}/></Link>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
+        {caseCard?<Link className="ln-open-case" to={caseUrl(primary,'inicio')} title={caseCard.title}><FolderOpen/><span>{caseCard.title}</span><ArrowUpRight/></Link>:
+          <b>{currentThread&&!user.guest?currentThread.title:'Consulta inicial'}</b>}
+        {user.guest?(!turns.length||turns.at(-1)?.locked)&&<button className="ln-access" onClick={()=>{setAccessError('');setGate({mode:'login',thread:turns.at(-1)?.locked?thread:''})}} disabled={busy||!!(turns.length&&!turns.at(-1)?.locked)}>Ingresar <ArrowUpRight/></button>:pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
           <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>}
         {!user.guest&&<button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>}
       </header>
       <div className="ln-scroll" ref={scroll} onScroll={e=>{const el=e.currentTarget;follow.current=el.scrollHeight-el.scrollTop-el.clientHeight<90}}>
         <div className="ln-column">
-          {entry && <div className="ln-welcome"><div className="ln-seal"><Scale/></div><div className="ln-kicker">Consulta gratuita</div>
-            <h1>{busy?'Abriendo tu consulta…':'¿Qué te preocupa hoy?'}</h1>
-            <p>Cuéntame qué pasó y qué te gustaría resolver.</p>
+          {entry && <div className="ln-welcome">
+            <div className="ln-kicker">{caseCard?'Consulta sobre tu caso':'Primera orientación gratuita'}</div>
+            <h1>{!ready&&busy?'Abriendo tu consulta…':caseCard?'¿Qué cambió en tu caso?':<>¿Qué necesitas <em>resolver?</em></>}</h1>
+            <p>{caseCard?'Cuéntanos qué pasó desde la última vez. Incluye cualquier novedad que pueda cambiar el siguiente paso.':'Cuéntanos qué pasó y qué quieres conseguir. Si tienes una fecha límite, inclúyela en tu mensaje.'}</p>
           </div>}
           {[...turns,...(pending?[pending]:[])].map((t,i)=><article key={i}>
             <div className="ln-own">{t.text}
               {t.document && <details><summary>Documento aportado</summary>{t.document}</details>}</div>
-            <div className="ln-answer"><span className="ln-symbol"><Scale/></span>
+            <div className="ln-answer">
               <div>
                 {t.excluded && <p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
@@ -292,8 +320,9 @@ export default function Caso() {
                   {i===turns.length-1&&!pending&&<button className="ln-review" disabled={locked} onClick={()=>{setAccessError('');setGate({mode:'register',thread})}}>Ver estrategia y costo</button>}
                 </section>:t.unverified_mail?<details className="ln-alert"><summary>Lectura sin verificar · Ver respuesta anterior</summary>
                   <p>Solo se conservaron encabezados. Esta interpretación quedó fuera del contexto.</p>
-                  <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted" role="status">{t.progress||'Preparando la respuesta…'}</p>}
+                  <Reply text={t.answer}/></details>:t.evidence_only?null:t.answer?<Reply text={t.answer}/>:<p className="ln-muted ln-working" role="status">{t.progress||'Preparando la respuesta…'}</p>}
                 {t.route && !t.locked && !t.excluded && <section className="ln-route">
+                  {primary&&<Link to={caseUrl(primary)} className="ln-strategy">Ver estrategia del caso <ArrowUpRight/></Link>}
                   <strong>¿Te quedó claro el siguiente paso?</strong>
                   <div>{[true,false].map(v=><button key={String(v)} disabled={locked} aria-pressed={t.evaluation?.useful===v} onClick={()=>evaluate(t,{useful:v})}>{v?'Sí':'Todavía no'}</button>)}</div>
                   {t.evaluation?.useful===false && <small>Puedes seguir conversando aquí y aclarar lo que te falta.</small>}
@@ -301,7 +330,7 @@ export default function Caso() {
                     <small>Apoyo opcional de Defiéndete</small>
                     <strong>{t.service.name}</strong><p>{t.service.deliverable}</p>
                     <button disabled={locked} aria-pressed={!!t.evaluation?.interested} onClick={()=>evaluate(t,{interested:!t.evaluation?.interested})}>{t.evaluation?.interested?'Interés guardado · Quitar':'Me interesa conocer el costo'}</button>
-                    <small>Piloto. Tu elección queda en esta consulta. No se envía una solicitud ni se genera un cobro.</small>
+                    <small>Esta elección queda en la consulta. No genera solicitudes ni cobros.</small>
                   </div>}
                 </section>}
                 {t.hits?.length ? <details className="ln-sources" open={t.evidence_only||undefined}><summary><BookOpen/>{[...new Set(t.hits.map(x=>x.tipo==='declaración'?'Historial de la consulta':x.tipo))].join(' · ')} ({t.hits.length})<ChevronDown/></summary>
@@ -327,11 +356,11 @@ export default function Caso() {
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
-        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente":"Ver mis próximos pasos"} <ArrowUp/></button>}
+        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente":"Ver mis próximos pasos"} <ArrowRight/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
-          <textarea rows={1} placeholder={entry?"Escribe aquí lo que te preocupa…":"Escribe un mensaje…"} aria-label="Mensaje" {...inputProps}/>
+          <textarea ref={composer} rows={1} placeholder={entry?"Escribe aquí con tus palabras…":"Escribe un mensaje…"} aria-label="Mensaje" {...inputProps}/>
           <div className="ln-tools">
             {!restricted && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
@@ -339,10 +368,11 @@ export default function Caso() {
               onClick={()=>toggleAccess()}
               title={gmail?(useMail?'Pausar Gmail en esta consulta':'Permitir lectura automática en esta consulta'):'Configurar Gmail'}>
               <GmailMark connected={!!gmail}/>{mailLabel}{useMail && <Check/>}</button></>}
+            {draft.length>3900&&<small className="ln-count">{4500-draft.length} caracteres disponibles</small>}
             <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={()=>send()}><ArrowUp/></button>
           </div>
         </div>
-        <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'La asistente puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar · Verifica las fuentes'}</small>
+        <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'La asistente puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Asistencia con IA · Verifica la información antes de tomar decisiones.'}</small>
       </div>
     </main>
     {!restricted && <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">

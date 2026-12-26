@@ -1,134 +1,105 @@
-import { useState } from "react";
-import { Link, useLocation, useNavigate } from "react-router-dom";
-import { Scale, UserRound, AlertCircle } from "lucide-react";
-import { useAuth } from "../context/AuthContext";
-import Logo from "../components/ui/Logo";
-import "./Auth.css";
+import { useState } from 'react'
+import { Link, useLocation, useNavigate } from 'react-router-dom'
+import { ArrowRight, ArrowUpRight, Eye, EyeOff, Scale, UserRound } from 'lucide-react'
+import { useAuth } from '../context/AuthContext'
+import Logo from '../components/ui/Logo'
+import './Auth.css'
 
-const Login = () => {
-  const { login } = useAuth();
-  const location = useLocation()
-  const navigate = useNavigate();
+function PasswordField({confirm=false, create=false}) {
+  const [visible,setVisible]=useState(false)
+  return <div className="auth-field">
+    <label htmlFor={confirm?'confirm':'password'}>{confirm?'Confirma la contraseña':'Contraseña'}</label>
+    <div className="auth-password">
+      <input id={confirm?'confirm':'password'} name={confirm?'confirm':'password'} type={visible?'text':'password'}
+        autoComplete={create?'new-password':'current-password'} required minLength={create?10:undefined}
+        placeholder={create&&!confirm?'Mínimo 10 caracteres':''}/>
+      <button type="button" onClick={()=>setVisible(!visible)}
+        aria-label={(visible?'Ocultar':'Mostrar')+(confirm?' confirmación':' contraseña')}>
+        {visible?<EyeOff/>:<Eye/>}
+      </button>
+    </div>
+  </div>
+}
 
-  const [role, setRole] = useState("ciudadano");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
-  const [error, setError] = useState("");
-  const [loading, setLoading] = useState(false);
+export function AccessPage({create=false}) {
+  const {login,register}=useAuth()
+  const location=useLocation()
+  const navigate=useNavigate()
+  const [role,setRole]=useState(()=>new URLSearchParams(location.search).get('role')==='lawyer'?'abogado':'ciudadano')
+  const lawyer=role==='abogado'
+  const [loading,setLoading]=useState(false)
+  const [error,setError]=useState('')
 
-  const handleSubmit = async (e) => {
-    e.preventDefault();
-    if (!email || !password) {
-      setError("Completa todos los campos.");
-      return;
+  async function submit(event){
+    event.preventDefault()
+    if(loading)return
+    const values=Object.fromEntries(new FormData(event.currentTarget))
+    const email=values.email.trim()
+    const {password}=values
+    if(create) {
+      if(!values.nombre.trim())return setError('Escribe tu nombre.')
+      if(lawyer&&!values.tp?.trim())return setError('Escribe tu número de tarjeta profesional.')
+      if(new TextEncoder().encode(password).length>72)return setError('La contraseña es demasiado larga. Prueba con menos caracteres.')
+      if(password!==values.confirm)return setError('Las contraseñas no coinciden.')
     }
-    setError("");
-    setLoading(true);
+    setError('')
+    setLoading(true)
+    const result=create
+      ? await register({nombre:values.nombre.trim(),email,password,role,...(lawyer?{tp:values.tp.trim()}:{})})
+      : await login(email,password,role)
+    setLoading(false)
+    if(!result.ok)return setError(result.error)
+    const destination=result.role==='abogado'?'/dashboard/abogado':location.state?.draftId?'/caso':'/dashboard/usuario'
+    navigate(destination,{replace:true,state:location.state})
+  }
 
-    const result = await login(email, password, role);
-    setLoading(false);
-
-    if (result.ok) {
-      navigate(
-        result.role === "abogado" ? "/dashboard/abogado" : "/caso",
-        { replace: true, state: location.state },
-      );
-    } else {
-      setError(result.error);
-    }
-  };
-
-  return (
-    <div className="auth-page">
-      <div className="auth-logo">
-        <Link to="/">
-          <Logo size={36} showText />
-        </Link>
+  return <main className="auth-page">
+    <section className="auth-paper">
+      <Link to="/" aria-label="Defiéndete, inicio"><Logo size={39}/></Link>
+      <div className="auth-caption">
+        <span>{lawyer?'Acceso profesional':'Espacio personal'}</span>
+        <h2>{lawyer?<>Cada caso,<br/><em>en contexto.</em></>:<>Tu historia,<br/><em>en orden.</em></>}</h2>
+        <p>{lawyer?'Consulta los expedientes que te han autorizado a revisar y registra tus observaciones.':'Vuelve a tus conversaciones, encuentra tus documentos y revisa las tareas pendientes de cada caso.'}</p>
       </div>
-
-      <div className="auth-card animate-fade-up">
-        <div className="auth-heading">
-          <h1>Bienvenido de nuevo</h1>
-          <p>Ingresa a tu cuenta para ver tu diagnóstico y documentos</p>
+      <div className="auth-rules" aria-hidden="true"/>
+      <Link to="/" className="auth-back">Volver al inicio <ArrowUpRight size={17}/></Link>
+    </section>
+    <div className="auth-access">
+      <section className="auth-card">
+        <h1>{create?'Crea tu cuenta':'Entra a tu cuenta'}</h1>
+        <p>{create?'Elige cómo usarás Defiéndete en este equipo.':'Selecciona el perfil con el que te registraste.'}</p>
+        <div className="auth-roles" role="group" aria-label="Tipo de cuenta">
+          {[['ciudadano','Ciudadano',UserRound],['abogado','Abogado',Scale]].map(([id,title,Icon])=>
+            <button type="button" key={id} disabled={loading} aria-pressed={id===role}
+              onClick={()=>{setRole(id);setError('')}}><Icon size={18}/>{title}</button>)}
         </div>
-
-        {/* Selector de rol */}
-        <div className="auth-role-selector">
-          <button
-            type="button"
-            className={`auth-role-btn ${role === "ciudadano" ? "auth-role-btn--active" : ""}`}
-            onClick={() => setRole("ciudadano")}
-          >
-            <span className="auth-role-icon">
-              <UserRound size={22} />
-            </span>
-            <span className="auth-role-label">Ciudadano</span>
-            <span className="auth-role-sub">Accede a tus casos</span>
-          </button>
-          <button
-            type="button"
-            className={`auth-role-btn ${role === "abogado" ? "auth-role-btn--active" : ""}`}
-            onClick={() => setRole("abogado")}
-          >
-            <span className="auth-role-icon">
-              <Scale size={22} />
-            </span>
-            <span className="auth-role-label">Abogado Socio</span>
-            <span className="auth-role-sub">Expedientes asignados</span>
-          </button>
-        </div>
-
-        {/* Formulario */}
-        <form className="auth-form" onSubmit={handleSubmit}>
+        <form onSubmit={submit}>
+          {create&&<div className="auth-field">
+            <label htmlFor="nombre">Nombre completo</label>
+            <input id="nombre" name="nombre" type="text" autoComplete="name" maxLength={100} required/>
+          </div>}
           <div className="auth-field">
             <label htmlFor="email">Correo electrónico</label>
-            <input
-              id="email"
-              type="email"
-              placeholder="tu@correo.com"
-              value={email}
-              onChange={(e) => setEmail(e.target.value)}
-              autoComplete="email"
-              autoFocus
-            />
+            <input id="email" name="email" type="email" autoComplete="email" placeholder="tu@correo.com" required/>
           </div>
-
-          <div className="auth-field">
-            <label htmlFor="password">Contraseña</label>
-            <input
-              id="password"
-              type="password"
-              placeholder="••••••••"
-              value={password}
-              onChange={(e) => setPassword(e.target.value)}
-              autoComplete="current-password"
-            />
-          </div>
-
-          {error && (
-            <div className="auth-error">
-              <AlertCircle size={15} style={{ flexShrink: 0, marginTop: 1 }} />
-              <span>{error}</span>
-            </div>
-          )}
-
-          <div className="auth-submit">
-            <button
-              type="submit"
-              className={`btn-cta btn-cta--full ${loading ? "btn-cta--disabled" : ""}`}
-              disabled={loading}
-            >
-              {loading ? "Verificando..." : "Ingresar"}
-            </button>
-          </div>
+          {create&&lawyer&&<div className="auth-field">
+            <label htmlFor="tp">Número de tarjeta profesional</label>
+            <input id="tp" name="tp" required/>
+            <small>Cada titular debe autorizar el acceso a su expediente.</small>
+          </div>}
+          <PasswordField create={create}/>
+          {create&&<PasswordField confirm create/>}
+          {error&&<div role="alert" className="auth-error">{error}</div>}
+          <button type="submit" className="auth-submit" disabled={loading}>
+            {loading?'Un momento…':create?'Crear mi cuenta':'Ingresar'}<ArrowRight size={19}/>
+          </button>
         </form>
-
-        <div className="auth-footer">
-          ¿No tienes cuenta? <Link to="/registro" state={location.state}>Regístrate gratis</Link>
+        <div className="auth-footer">{create?'¿Ya tienes cuenta?':'¿Aún no tienes cuenta?'}{' '}
+          <Link to={(create?'/login':'/registro')+(lawyer?'?role=lawyer':'')} state={location.state}>{create?'Ingresar':'Crear una cuenta'}</Link>
         </div>
-      </div>
+      </section>
     </div>
-  );
-};
+  </main>
+}
 
-export default Login;
+export default function Login(){return <AccessPage/>}

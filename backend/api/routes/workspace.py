@@ -2,12 +2,13 @@
 
 import hashlib
 import os
+import re
 import uuid
 from datetime import datetime, timezone
 from typing import Literal
 from urllib.parse import quote
 from fastapi import APIRouter, Depends, HTTPException, UploadFile, File, Response
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 from api.routes.auth import get_current_user
 from db.workspace import database, seal, unseal, cipher, get_user
 
@@ -36,7 +37,7 @@ class Action(BaseModel):
     id: str
     title: str = Field(max_length=300)
     actor: str = "Ciudadano"
-    status: Literal["preparar", "listo", "radicado", "respuesta"] = "preparar"
+    status: Literal["preparar", "listo", "completada", "radicado", "respuesta"] = "preparar"
     receipt: str = ""
     submitted_at: str = ""
     deadline: str = ""
@@ -65,11 +66,51 @@ class Process(BaseModel):
     pending: list[str] = Field(default_factory=list, max_length=100)
     actions: list[Action] = Field(default_factory=list, max_length=100)
 
+    @field_validator("kind", mode="before")
+    @classmethod
+    def stored_kind(cls, value):
+        # La vinculación es una vista del radicado. Nunca se acepta desde el cliente.
+        return "case" if value == "linked" else value
+
 
 class Workspace(BaseModel):
     revision: int = 0
     title: str = "Mi expediente"
     processes: list[Process] = Field(default_factory=list, max_length=100)
+
+
+def case_groups(cards):
+    """Agrupar dentro de una cuenta, sin fusionar ni reescribir expedientes."""
+    first = {}
+    links = {}
+    for card in cards:
+        if card.get("kind") == "chat":
+            continue
+        reference = re.sub(r"[ -]", "", card.get("reference") or "")
+        if re.fullmatch(r"[0-9]{23}", reference):
+            primary = first.setdefault(reference, card["id"])
+            if primary != card["id"]:
+                links[card["id"]] = primary
+    return links
+
+
+def keep_group_members(previous, incoming):
+    """Conservar el original y los anexos ocultos al guardar una vista filtrada."""
+    links = case_groups(previous)
+    if not links:
+        return incoming
+    grouped = set(links) | set(links.values())
+    submitted = {p.id: p for p in incoming}
+    ordered = []
+    for old in previous:
+        if old["id"] in submitted:
+            ordered.append(submitted.pop(old["id"]))
+        elif old["id"] in grouped:
+            ordered.append(Process.model_validate(old))
+    ordered.extend(submitted.values())
+    if len(ordered) > 100:
+        raise HTTPException(422, "No queda espacio para otra consulta.")
+    return ordered
 
 
 @router.get("")
@@ -101,6 +142,13 @@ def read_workspace(owner: str = "", user=Depends(get_current_user)):
                 card["kind"]="chat"
     if owner!=user["email"]:
         value["processes"]=[card for card in value["processes"] if card.get("kind")!="chat"]
+    links = case_groups(value["processes"])
+    for card in value["processes"]:
+        if card.get("kind") == "chat":
+            card["case_id"] = None
+        else:
+            card["case_id"] = links.get(card["id"], card["id"])
+            card["kind"] = "linked" if card["id"] in links else "case"
     value["revision"] = row["revision"] if row else 0
     return {
         **value,
@@ -129,23 +177,25 @@ def save_workspace(body: Workspace, user=Depends(get_current_user)):
     if user.get("guest") and len(body.processes)!=1:
         raise HTTPException(422,"Una consulta por visita.")
     process_ids = [p.id for p in body.processes]
-    action_ids = [a.id for p in body.processes for a in p.actions]
-    if len(set(process_ids)) != len(process_ids) or len(set(action_ids)) != len(
-        action_ids
-    ):
+    if len(set(process_ids)) != len(process_ids):
         raise HTTPException(422, "Identificadores repetidos")
     with database() as db:
         db.execute("BEGIN IMMEDIATE")
         row = db.execute(
-            "SELECT revision FROM workspaces WHERE owner=?", (owner,)
+            "SELECT revision,payload FROM workspaces WHERE owner=?", (owner,)
         ).fetchone()
-        if user.get("guest") and row and unseal(row["payload"])["processes"][0]["id"] != process_ids[0]:
+        previous = unseal(row["payload"])["processes"] if row else []
+        if user.get("guest") and previous and previous[0]["id"] != process_ids[0]:
             raise HTTPException(409,"Conserva la consulta actual.")
         revision = row["revision"] if row else 0
         if body.revision != revision:
             raise HTTPException(
                 409, "Hay cambios más recientes. Recarga antes de guardar."
             )
+        body.processes = keep_group_members(previous, body.processes)
+        action_ids = [a.id for p in body.processes for a in p.actions]
+        if len(set(action_ids)) != len(action_ids):
+            raise HTTPException(422, "Identificadores repetidos")
         for process in body.processes:
             if process.relation.strip() and not process.evidence.strip():
                 raise HTTPException(422, "Añade el soporte de la relación o déjala pendiente.")

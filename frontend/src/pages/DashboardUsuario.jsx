@@ -10,6 +10,7 @@ import {
   ShieldCheck,
   LogOut,
 } from "lucide-react";
+import { getCase, getCases } from "./expediente20";
 import Seguimiento from "./Seguimiento";
 import { useAuth,pilot } from "../context/AuthContext";
 import Logo from "../components/ui/Logo";
@@ -25,6 +26,7 @@ const empty = {
 };
 const statuses = {
   preparar: "En preparación",
+  completada: "Completada",
   listo: "Listo para presentar",
   radicado: "Radicado",
   respuesta: "Respuesta recibida",
@@ -50,17 +52,22 @@ export default function DashboardUsuario() {
   const [selected, setSelected] = useState(initial||"");
   const view=params.get("vista")
   const allowed=["inicio","casos","chats","estrategia","resumen","cronologia","tramites","pruebas",...(!pilot?["revision"]:[])]
-  const [tab, setTab] = useState(lawyer?"resumen":allowed.includes(view)?view:initial?"estrategia":"inicio");
+  const [tab, setTab] = useState(lawyer?"resumen":allowed.includes(view)?view:"inicio");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
-  const process =
-    data.processes.find((p) => p.id === selected && p.kind!=="chat") || data.processes.find(p=>p.kind!=="chat");
+  const process = getCase(data.processes,selected)
+  const thread=data.processes.find(x=>x.id===selected&&x.case_id===process?.id)?.id||process?.id
+  useEffect(()=>{
+    if(!notice)return
+    const timer=setTimeout(()=>setNotice(""),3500)
+    return ()=>clearTimeout(timer)
+  },[notice,data.revision])
   useEffect(()=>{
     if(!lawyer&&!loading&&process&&(!pilot||tab!=="revision"))
-      setParams({caso:process.id,vista:tab},{replace:true})
-  },[process?.id,tab,loading,lawyer])
+      setParams({caso:thread,vista:tab},{replace:true})
+  },[thread,tab,loading,lawyer])
   const api = async (path = "", options = {}) => {
     const response = await fetch(`/api/workspace${path}`, {
       ...options,
@@ -154,7 +161,7 @@ export default function DashboardUsuario() {
     run(async () => {
       const item = {
         id: uid(),
-        title: form.get("title"),
+        title: form.get("title").trim(),
         authority: "",
         reference: "",
         verification: "Por verificar",
@@ -164,6 +171,7 @@ export default function DashboardUsuario() {
         pending: [],
         actions: [],
       };
+      if(!item.title)throw Error("Escribe el nombre del caso.")
       await save({ ...data, processes: [...data.processes, item] });
       setSelected(item.id);setTab("inicio");
     });
@@ -210,20 +218,20 @@ export default function DashboardUsuario() {
     run(async () =>
       download(await (await api(`/files/${file.id}`)).blob(), file.name),
     );
-  const pending = data.processes.flatMap((p) =>
+  const pending = getCases(data.processes).flatMap((p) =>
     p.actions
       .filter((a) => ["preparar", "listo"].includes(a.status))
       .map((a) => ({ ...a, process: p })),
   );
-  const linked=data.files.filter(f=>process?.sources.some(s=>s.startsWith("Archivo "+f.id+" ")))
-  const detail=process&&<div key={process.id}>
+  const linked=data.files.filter(f=>data.processes.some(r=>(r.id===process?.id||r.case_id===process?.id)&&r.sources.some(s=>s.startsWith("Archivo "+f.id+" "))))
+  const detail=process&&<div key={process.id+":"+data.revision}>
                 {tab === "resumen" && (
                   <div className="exp-summary">
                     <p className="exp-story">
                       {process.summary ||
                         "Registra el contexto y el objetivo de esta actuación."}
                     </p>
-                    <p>Relación declarada con otra actuación · {process.relation || 'Por establecer'}</p>
+                    {process.relation&&<p>Relación con otra actuación · {process.relation}</p>}
                     {process.evidence && <p>Soporte indicado por ti · {process.evidence}</p>}
                     <div className="exp-columns">
                       <div>
@@ -252,7 +260,7 @@ export default function DashboardUsuario() {
                     </div>
                     {!lawyer && (
                       <details>
-                        <summary>Actualizar contexto y verificación</summary>
+                        <summary>Editar datos y fuentes</summary>
                         <form
                           key={process.id + data.revision}
                           onSubmit={(e) => {
@@ -334,7 +342,7 @@ export default function DashboardUsuario() {
                               defaultValue={process.pending.join("\n")}
                             />
                           </label>
-                          <button disabled={busy}>Guardar contexto</button>
+                          <button disabled={busy}>Guardar datos</button>
                         </form>
                       </details>
                     )}
@@ -342,8 +350,8 @@ export default function DashboardUsuario() {
                 )}
                 {tab === "pruebas" && (
                   <div className="exp-pane">
-                    <h3>Documentos del caso</h3>
-                    {process.sources.map((s,i)=><p key={i}>{s}</p>)}
+                    {lawyer&&<h3>Documentos del caso</h3>}
+
                     {pilot?<p>El piloto solo admite referencias escritas. Puedes anotarlas en Hechos y fuentes.</p>:<>
                     {!lawyer && (
                       <label className="exp-button">
@@ -404,114 +412,15 @@ export default function DashboardUsuario() {
                             {a.deadline_source}
                           </p>
                         )}
-                        {!lawyer && (
-                          <form
-                            onSubmit={(e) => {
-                              e.preventDefault();
-                              const f = new FormData(e.currentTarget);
-                              const changed = {
-                                ...a,
-                                title: f.get("taskTitle").trim()||a.title,
-                                status: f.get("status"),
-                                receipt: f.get("receipt"),
-                                submitted_at: f.get("submitted_at"),
-                              };
-                              run(() =>
-                                editProcess({
-                                  actions: process.actions.map((item) =>
-                                    item.id === a.id ? changed : item,
-                                  ),
-                                }),
-                              );
-                            }}
-                          >
-                            <label>Tarea<input name="taskTitle" required maxLength={300} defaultValue={a.title}/></label>
-                            <label>
-                              Estado
-                              <select name="status" defaultValue={a.status}>
-                                {Object.entries(statuses).filter(([k])=>!pilot||["preparar","listo"].includes(k)).map(
-                                  ([key, label]) => (
-                                    <option key={key} value={key}>
-                                      {label}
-                                    </option>
-                                  ),
-                                )}
-                              </select>
-                            </label>
-                            <label>
-                              Constancia
-                              <select name="receipt" defaultValue={a.receipt}>
-                                <option value="">Seleccionar archivo</option>
-                                {linked.map((f) => (
-                                  <option key={f.id} value={f.id}>
-                                    {f.name}
-                                  </option>
-                                ))}
-                              </select>
-                            </label>
-                            <label>
-                              Fecha de radicación
-                              <input
-                                type="date"
-                                name="submitted_at"
-                                defaultValue={a.submitted_at}
-                              />
-                            </label>
-                            <label>Fecha límite<input type="date" name="deadline" defaultValue={a.deadline}/></label>
-                            <label>Fuente de la fecha<input name="deadline_source" defaultValue={a.deadline_source}/></label>
-                            <button disabled={busy}>Guardar estado</button>
-                          </form>
-                        )}
                       </article>
                     ))}
-                    {!lawyer && (
-                      <form
-                        className="exp-inline"
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          run(() =>
-                            editProcess({
-                              actions: [
-                                ...process.actions,
-                                {
-                                  id: uid(),
-                                  title: f.get("title"),
-                                  actor: f.get("actor"),
-                                  status: "preparar",
-                                  receipt: "",
-                                  submitted_at: "",
-                                  deadline: "",
-                                  deadline_source: "",
-                                },
-                              ],
-                            }),
-                          );
-                          e.currentTarget.reset();
-                        }}
-                      >
-                        <input
-                          name="title"
-                          placeholder="Siguiente trámite"
-                          required
-                          aria-label="Siguiente trámite"
-                        />
-                        <select name="actor" aria-label="Responsable">
-                          <option>Ciudadano</option>
-                          <option>Abogado</option>
-                          <option>Autoridad</option>
-                        </select>
-                        <button disabled={busy}>Añadir trámite</button>
-                      </form>
-                    )}
                   </div>
                 )}
                 {tab === "revision" && (
                   <div className="exp-pane">
                     <h3>Entrega y observaciones</h3>
                     <p>
-                      El profesional asignado accede al expediente y sus
-                      archivos. Cada observación conserva autor y fecha.
+                      Al autorizar un profesional le das acceso a todos tus expedientes y archivos de esta cuenta. Puedes revocar el permiso aquí.
                     </p>
                     {!lawyer && (
                       <>
@@ -616,13 +525,13 @@ export default function DashboardUsuario() {
                 )}
 
   </div>
-  if(!lawyer)return <div className="exp-app citizen14">
+  if(!lawyer)return <div className="portal20">
     {error&&<div role="alert" className="dd-toast">{error}<button onClick={()=>run(refresh)}>Recargar</button></div>}
     {notice&&<button className="dd-toast" onClick={()=>setNotice("")}>{notice} ×</button>}
-    {loading?<p>Cargando expediente…</p>:<Seguimiento data={data} item={process} select={setSelected} tab={tab}
+    {loading?<p>Cargando expediente…</p>:<Seguimiento data={data} item={process} thread={thread} select={setSelected} files={linked} upload={upload} tab={tab}
       go={t=>{setTab(t);setNotice("");window.scrollTo(0,0)}} busy={busy} run={run} edit={editProcess}
       uploadCase={importFile} addProcess={addProcess}
-      exportCase={()=>download(new Blob([JSON.stringify(data,null,2)],{type:"application/json"}),"expediente-privado.json")}>
+      exportCase={()=>download(new Blob([JSON.stringify({...data,processes:data.processes.filter(x=>x.kind!=="chat")},null,2)],{type:"application/json"}),"expediente-privado.json")}>
       {detail}
     </Seguimiento>}
   </div>
@@ -647,7 +556,7 @@ export default function DashboardUsuario() {
         )}
         {!lawyer && <Link to="/caso?actuacion=">+ Nueva consulta</Link>}
         <div className="exp-process-list">
-          {data.processes.map((p) => (
+          {getCases(data.processes).map((p) => (
             <button
               key={p.id}
               aria-current={process?.id === p.id ? "page" : undefined}
@@ -690,7 +599,7 @@ export default function DashboardUsuario() {
             </span>
             <h1>{data.title}</h1>
             <p>
-              {data.processes.length} actuaciones organizadas · Versión{" "}
+              {getCases(data.processes).length} actuaciones organizadas · Versión{" "}
               {data.revision}
             </p>
           </div>
@@ -741,7 +650,7 @@ export default function DashboardUsuario() {
               <section className="exp-next">
                 <div>
                   <span className="exp-eyebrow">PRÓXIMOS TRÁMITES</span>
-                  <h2>Lo que puedes mover ahora</h2>
+                  <h2>Tareas abiertas</h2>
                 </div>
                 <div className="exp-next-grid">
                   {pending.slice(0, 3).map((a) => (
@@ -766,14 +675,11 @@ export default function DashboardUsuario() {
             {!process ? (
               <section className="exp-empty">
                 <FolderOpen size={36} />
-                <h2>Tu expediente empieza aquí</h2>
+                <h2>Expedientes autorizados</h2>
                 <p>
-                  Añade una actuación o importa una organización preparada. Cada
-                  trámite conserva sus fuentes, pruebas y pendientes.
+                  Selecciona una cuenta que haya autorizado tu acceso. Si no aparece en la lista, verifica con su titular el correo autorizado.
                 </p>
-                <Link to="/caso">
-                  Consultar una situación jurídica <ArrowUpRight size={16} />
-                </Link>
+
               </section>
             ) : (
               <section className="exp-detail">
@@ -795,7 +701,7 @@ export default function DashboardUsuario() {
                     </strong>
                   </div>
                   <div>
-                    <small>Tu calidad en esta actuación</small>
+                    <small>Calidad del titular</small>
                     <strong>{process.role}</strong>
                   </div>
                 </div>
