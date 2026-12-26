@@ -49,14 +49,14 @@ export default function DashboardUsuario() {
   const initial = params.get("caso")
   const [selected, setSelected] = useState(initial||"");
   const view=params.get("vista")
-  const allowed=["inicio","casos","estrategia","resumen","cronologia","tramites","pruebas",...(!pilot?["revision"]:[])]
+  const allowed=["inicio","casos","chats","estrategia","resumen","cronologia","tramites","pruebas",...(!pilot?["revision"]:[])]
   const [tab, setTab] = useState(lawyer?"resumen":allowed.includes(view)?view:initial?"estrategia":"inicio");
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const process =
-    data.processes.find((p) => p.id === selected) || data.processes[0];
+    data.processes.find((p) => p.id === selected && p.kind!=="chat") || data.processes.find(p=>p.kind!=="chat");
   useEffect(()=>{
     if(!lawyer&&!loading&&process&&(!pilot||tab!=="revision"))
       setParams({caso:process.id,vista:tab},{replace:true})
@@ -411,6 +411,7 @@ export default function DashboardUsuario() {
                               const f = new FormData(e.currentTarget);
                               const changed = {
                                 ...a,
+                                title: f.get("taskTitle").trim()||a.title,
                                 status: f.get("status"),
                                 receipt: f.get("receipt"),
                                 submitted_at: f.get("submitted_at"),
@@ -424,6 +425,7 @@ export default function DashboardUsuario() {
                               );
                             }}
                           >
+                            <label>Tarea<input name="taskTitle" required maxLength={300} defaultValue={a.title}/></label>
                             <label>
                               Estado
                               <select name="status" defaultValue={a.status}>
@@ -643,7 +645,7 @@ export default function DashboardUsuario() {
             </select>
           </label>
         )}
-        {!lawyer && <Link to="/caso?actuacion=">+ Nueva consulta con Lina</Link>}
+        {!lawyer && <Link to="/caso?actuacion=">+ Nueva consulta</Link>}
         <div className="exp-process-list">
           {data.processes.map((p) => (
             <button
@@ -781,7 +783,7 @@ export default function DashboardUsuario() {
                       {process.authority || "Autoridad por identificar"}
                     </span>
                     <h2>{process.title}</h2>
-                    {!lawyer && <Link to={'/caso?actuacion='+encodeURIComponent(process.id)}>Conversar con Lina →</Link>}
+                    {!lawyer && <Link to={'/caso?actuacion='+encodeURIComponent(process.id)}>Abrir conversación →</Link>}
                   </div>
                   <span className="exp-badge">{process.verification}</span>
                 </div>

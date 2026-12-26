@@ -34,6 +34,9 @@ def closure_prompt(prompt, previous, turn):
     if sep:
         messages[0]["content"]=identity+"\n"+LIMITS
     messages[0]["content"]+="\n"+orientacion.instruction()+"""
+En situacion indica literalmente la calidad que la persona afirma tener y el objetivo. No saludes.
+En paso da una instrucción al consultante en segunda persona. En soportes enumera documentos,
+nunca servicios ni códigos. Si se ignora el resultado de una audiencia, consérvalo como desconocido.
 Identifica a la persona que consulta como «tú». No la llames por el nombre de un tercero.
 Si hay varias partes, distingue sus roles y el objetivo de quien consulta. No mezcles una fecha
 propuesta con una decisión verificada. No condiciones la orientación a recibir un archivo ausente.
@@ -137,6 +140,7 @@ def apply(card,draft,old=None,original_title=None):
     """Actualizar solo campos intactos y propuestas todavía sin gestionar."""
     old=old or {}
     defaults=Process(id=card["id"],title=original_title or "").model_dump()
+    card["kind"]="case"
     managed={}
     for key in ("title","summary","authority","reference","role"):
         if card.get(key,defaults[key])==old.get(key,defaults[key]):

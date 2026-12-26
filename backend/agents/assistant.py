@@ -188,3 +188,43 @@ def read_question(raw):
     except (ValueError,KeyError,TypeError,AttributeError):
         pass
     raise Unsupported("plantilla")
+
+
+def role_check(answer, records, draft=None):
+    """Un tercero no puede ser nombre del interlocutor ni recibir su rol por inferencia."""
+    def clean(value):
+        return " ".join(normalize(value).split())
+    story=clean(" ".join(records))
+    output=clean(answer)
+    if re.search(r"\b(?:el ciudadano|la ciudadana|el consultante|la consultante|el usuario|la usuaria)\s*,\s*[a-z]+",output):
+        raise Unsupported("identidad")
+    # No aceptar como nombre del consultante un nombre expresamente negado.
+    names=set(re.findall(r"\bno soy (?:yo )?([a-z]+)",story))-{"el","la","un","una","quien","yo"}
+    for name in names:
+        if re.search(rf"\b(?:eres|te llamas|tu nombre es|consultante es|ciudadan[oa] es|usted es) {name}\b",output):
+            raise Unsupported("identidad")
+    if draft and re.search(r"\bs0[1-8]\b",output):
+        raise Unsupported("expediente")
+    if "audiencia" in story and re.search(r"\b(?:no se si|desconozco|no tengo constancia|sin confirmar|no consta|ignoro|no sabemos si|no sabemos que|no se que paso)\b",story):
+        for sentence in re.split(r"[.!?\n]",output):
+            if "audiencia" not in sentence:
+                continue
+            if re.search(r"\b(?:se (?:realizo|hizo|celebro|aplazo|suspendio|reprogramo)|tuvo lugar|fue (?:realizada|aplazada|suspendida|reprogramada))\b",sentence):
+                if not re.search(r"\bsi (?:la audiencia .{0,75}?)?(?:no )?(?:se |tuvo |fue )",sentence):
+                    raise Unsupported("hechos")
+    if not draft:
+        return
+    step=clean(next((a.get("title","") for a in draft.get("actions",[])),""))
+    if re.search(r"\b(?:al (?:ciudadano|usuario|consultante|cliente)|a la (?:ciudadana|usuaria|consultante|cliente))\b",step):
+        raise Unsupported("expediente")
+    declared=re.findall(r"\b(?<!no )(?:soy|(?<!no )firme como|actuo como) (?:el |la |un |una )?(deudor(?:a)? solidari[oa]|codeudor(?:a)?|fiador(?:a)?|acreedor(?:a)?|solicitante)\b",story)
+    if declared:
+        role=declared[-1]
+        if role not in clean(draft.get("summary","")):
+            raise Unsupported("hechos")
+        variants={role,role.replace("deudor solidario","deudora solidaria").replace("codeudor","codeudora")}
+        if role in {"deudor solidario","deudora solidaria","codeudor","codeudora"}:
+            variants.update(["deudor solidario","deudora solidaria","codeudor","codeudora"])
+        for name in names:
+            if re.search(rf"\b{name}(?: [a-z]+){{0,2}}(?:,? (?:es|como|firmo como|figura como|actua como))?[,]? (?:la |el )?(?:{'|'.join(variants)})\b",output):
+                raise Unsupported("identidad")

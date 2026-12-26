@@ -50,6 +50,7 @@ class CaseEvent(BaseModel):
 
 
 class Process(BaseModel):
+    kind: Literal["chat","case"] = "case"
     events: list[CaseEvent] = Field(default_factory=list,max_length=100)
     id: str = Field(min_length=1,max_length=120)
     relation: str = Field(default="",max_length=600)
@@ -77,6 +78,10 @@ def read_workspace(owner: str = "", user=Depends(get_current_user)):
     authorize(owner, user)
     with database() as db:
         row = db.execute("SELECT * FROM workspaces WHERE owner=?", (owner,)).fetchone()
+        first_turns={}
+        if db.execute("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lina_turns'").fetchone():
+            first_turns={r["thread"]:r["payload"] for r in db.execute(
+                "SELECT thread,payload FROM lina_turns WHERE owner=? AND seq=1",(owner,))}
         files = db.execute(
             "SELECT metadata FROM files WHERE owner=?", (owner,)
         ).fetchall()
@@ -87,6 +92,15 @@ def read_workspace(owner: str = "", user=Depends(get_current_user)):
             "SELECT lawyer FROM grants WHERE owner=?", (owner,)
         ).fetchall()
     value = unseal(row["payload"]) if row else Workspace().model_dump()
+    for card in value["processes"]:
+        card["has_chat"]=card["id"] in first_turns
+        if card["has_chat"] and not any(card.get(k) for k in
+                ("summary","authority","reference","actions","events","sources","pending","relation","evidence")):
+            first=unseal(first_turns[card["id"]])
+            if not first.get("route") and first.get("text") and card["title"]==first["text"][:64] and card.get("role","Por confirmar")=="Por confirmar" and card.get("verification","Por verificar")=="Por verificar":
+                card["kind"]="chat"
+    if owner!=user["email"]:
+        value["processes"]=[card for card in value["processes"] if card.get("kind")!="chat"]
     value["revision"] = row["revision"] if row else 0
     return {
         **value,

@@ -180,7 +180,7 @@ export default function Caso() {
     setDraft('')
     try {
       if(!id){
-        const item={id:caseId,title:text.slice(0,64),verification:'Por verificar'}
+        const item={id:caseId,kind:'chat',title:text.slice(0,64),verification:'Por verificar'}
         const updated=await (await api('workspace',{...json('PUT',{...workspace,processes:[...workspace.processes,item]}),signal})).json()
         id=item.id;created=true;setThread(id);setWorkspace(updated)
       }
@@ -235,7 +235,7 @@ export default function Caso() {
     {user.guest && <dialog className="access14" ref={accessDialog} onCancel={e=>{if(signing)e.preventDefault();else setGate(null)}}>
       <button type="button" className="ln-close" disabled={signing} onClick={()=>setGate(null)} aria-label="Cerrar"><X/></button>
       <h2>{gate?.mode==='register'?'Guarda tu consulta':'Entra a tu cuenta'}</h2>
-      <p>{gate?.thread?'Lina organizó tu caso. Entra para guardar la conversación y ver la estrategia preliminar. La orientación es gratuita. El costo de otros servicios depende de las tarifas autorizadas.':'Retoma la conversación que guardaste en tu cuenta.'}</p>
+      <p>{gate?.thread?'Entra para guardar la conversación y ver la estrategia preliminar. La orientación es gratuita. El costo de otros servicios depende de las tarifas autorizadas.':'Retoma la conversación que guardaste en tu cuenta.'}</p>
       {pilot&&<small>Cuenta temporal hasta apagar el piloto. Usa datos ficticios y una contraseña exclusiva.</small>}
       <form onSubmit={enter}>
         {gate?.mode==='register'&&<label>Nombre o alias<input name="nombre" autoComplete="nickname" maxLength={100} required/></label>}
@@ -251,10 +251,10 @@ export default function Caso() {
       <div className="ln-brand">{pilot?<Logo size={33}/>:<Link to="/"><Logo size={33}/></Link>}
         <button className="ln-mobile" aria-label="Cerrar menú" onClick={()=>setDrawer(false)}><X/></button></div>
       <button className="ln-new" disabled={locked} onClick={()=>choose('')}><SquarePen/>Nueva consulta</button>
-      <Link to={"/dashboard/usuario"+(thread?"?caso="+encodeURIComponent(thread):"")}><FolderOpen/>Mi expediente</Link>
+      <Link to={"/dashboard/usuario"+(workspace?.processes.some(p=>p.id===thread&&p.kind!=="chat")?"?caso="+encodeURIComponent(thread):"?vista=casos")}><FolderOpen/>Mis casos</Link>
       <h2>Consultas recientes</h2>
       <nav aria-label="Consultas recientes">
-        {workspace?.processes.slice().reverse().map(p=><button key={p.id} disabled={locked}
+        {workspace?.processes.filter(p=>p.has_chat||p.kind==="chat").slice().reverse().map(p=><button key={p.id} disabled={locked}
           aria-current={thread===p.id?'page':undefined} title={p.title} onClick={()=>choose(p.id)}>
           <MessageSquare/><span>{p.title}</span></button>)}
       </nav>
@@ -268,7 +268,7 @@ export default function Caso() {
     <main>
       <header>
         {user.guest?<Logo size={36}/>:<button className="ln-mobile" onClick={()=>setDrawer(true)} aria-label="Abrir historial"><Menu/></button>}
-        <b>Lina</b><span>Primera atención</span>
+        <b>Consulta inicial</b>
         {user.guest?(!turns.length||turns.at(-1)?.locked)&&<button className="ln-access" onClick={()=>{setAccessError('');setGate({mode:'login',thread:turns.at(-1)?.locked?thread:''})}} disabled={busy||!!(turns.length&&!turns.at(-1)?.locked)}>Ingresar</button>:pilot?<span style={{marginLeft:"auto"}}>Piloto</span>:<button className="ln-info" onClick={()=>setSettings(true)} aria-label="Privacidad, Gmail y consultas oficiales">
           <ShieldCheck/><span>Consulta privada</span><ChevronDown/></button>}
         {!user.guest&&<button className="ln-mobile" disabled={locked} onClick={()=>choose('')} aria-label="Nueva consulta"><SquarePen/></button>}
@@ -283,10 +283,10 @@ export default function Caso() {
             <div className="ln-own">{t.text}
               {t.document && <details><summary>Documento aportado</summary>{t.document}</details>}</div>
             <div className="ln-answer"><span className="ln-symbol"><Scale/></span>
-              <div><strong>Lina</strong>
+              <div>
                 {t.excluded && <p className="ln-alert">Descartamos esta respuesta por datos o formato sin respaldo. Conservamos tu mensaje.</p>}
                 {t.mail_status && <small style={{display:"block"}}>{t.mail_status}</small>}
-                {t.withheld?<p className="ln-muted" role="status">Tu relato quedó guardado. La respuesta no pasó la revisión. Puedes seguir contando lo ocurrido o pedir que Lina organice el caso.</p>:t.excluded?<details><summary>Ver respuesta descartada</summary><Reply text={t.answer}/></details>:t.locked?<section className="ln-route">
+                {t.withheld?<p className="ln-muted" role="status">Tu relato quedó guardado. La respuesta no pasó la revisión. Puedes seguir contando lo ocurrido o organizar el caso.</p>:t.excluded?<details><summary>Ver respuesta descartada</summary><Reply text={t.answer}/></details>:t.locked?<section className="ln-route">
                   <strong>Tu orientación inicial está lista</strong>
                   <p>Guarda la consulta para ver la estrategia preliminar y revisar el alcance y el costo del apoyo disponible. Sin compromiso de pago.</p>
                   {i===turns.length-1&&!pending&&<button className="ln-review" disabled={locked} onClick={()=>{setAccessError('');setGate({mode:'register',thread})}}>Ver estrategia y costo</button>}
@@ -320,18 +320,18 @@ export default function Caso() {
         {error && <div role="alert" className="ln-alert">{error}
           <button onClick={()=>ready?setError(''):window.location.reload()}>{ready?'Cerrar':'Recargar'}</button></div>}
         {needsMail && <div className="ln-permission" role="status">
-          <span>Lina necesita revisar Gmail. Puedes permitir la lectura para esta consulta hasta que la pauses o termine la sesión.</span>
+          <span>Esta consulta requiere revisar Gmail. Puedes permitir la lectura para esta consulta hasta que la pauses o termine la sesión.</span>
           <button className="ln-review" disabled={locked} onClick={()=>{
             if(!gmail){setSettings(true);return}
             toggleAccess(true)
           }}>{gmail?'Activar para esta consulta y continuar':'Conectar Gmail'}</button>
           <button onClick={()=>{setNeedsMail(false)}}>Ahora no</button>
         </div>}
-        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente con Lina":"Ver mis próximos pasos"} <ArrowUp/></button>}
+        {turns.length>0 && !pending && !draft && !doc && (turns.at(-1).excluded||!turns.at(-1).route||(!user.guest&&!turns.at(-1).organized)) && <button className="ln-next" disabled={locked} onClick={()=>send(false,true)}>{turns.at(-1).withheld?"Organizar con lo que ya conté":turns.at(-1).excluded?"Reconstruir desde mi relato":turns.at(-1).route?"Organizar expediente":"Ver mis próximos pasos"} <ArrowUp/></button>}
         <div className="ln-compose">
           {doc && <details><summary>Documento adjunto {doc.partial?'· parcial':''}</summary>
             <p>{doc.text}</p><button disabled={busy} onClick={()=>setDoc(null)}>Quitar archivo</button></details>}
-          <textarea rows={1} placeholder={entry?"Escribe aquí lo que te preocupa…":"Escribe a Lina…"} aria-label="Mensaje para Lina" {...inputProps}/>
+          <textarea rows={1} placeholder={entry?"Escribe aquí lo que te preocupa…":"Escribe un mensaje…"} aria-label="Mensaje" {...inputProps}/>
           <div className="ln-tools">
             {!restricted && <><button disabled={locked} onClick={()=>fileInputRef.current?.click()} aria-label="Adjuntar PDF o TXT" title="Adjuntar PDF o TXT"><Paperclip/><span>Adjuntar</span></button>
             <input ref={fileInputRef} type="file" accept=".txt,.pdf" hidden onChange={attach}/>
@@ -342,7 +342,7 @@ export default function Caso() {
             <button className="ln-send" aria-label="Enviar mensaje" disabled={locked||!draft.trim()} onClick={()=>send()}><ArrowUp/></button>
           </div>
         </div>
-        <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'Lina puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar de Lina · Verifica las fuentes'}</small>
+        <small role="status">{pilot?"Solo casos ficticios · Sin datos personales · Verifica la orientación":useMail?'La asistente puede consultar Gmail cuando lo necesite. Pulsa para pausar.':gmail?'Gmail conectado · Lectura en pausa para esta consulta.':'Orientación preliminar · Verifica las fuentes'}</small>
       </div>
     </main>
     {!restricted && <dialog ref={dialog} onCancel={()=>setSettings(false)} aria-labelledby="ln-settings">
@@ -350,14 +350,14 @@ export default function Caso() {
       <h2 id="ln-settings">Gmail y privacidad</h2>
       {mailError && <p role="alert" className="ln-alert">{mailError}</p>}
       <p>{gmail||'Vincula una cuenta para consultar mensajes y adjuntos.'}</p>
-      <p>Al conectar, Lina podrá buscar y leer mensajes y adjuntos del buzón cuando lo necesite en esta consulta. Puedes pausar la lectura en cualquier momento. El permiso termina al desconectar, reiniciar el servidor o vencer la sesión. Los extractos se guardan cifrados con la conversación y se conservan al desconectar.</p>
+      <p>Al conectar, la asistente podrá buscar y leer mensajes y adjuntos del buzón cuando lo necesite en esta consulta. Puedes pausar la lectura en cualquier momento. El permiso termina al desconectar, reiniciar el servidor o vencer la sesión. Los extractos se guardan cifrados con la conversación y se conservan al desconectar.</p>
       {gmail?<button disabled={busy||mailBusy} onClick={()=>mailAction('session')}>Desconectar Gmail</button>:<>
         {mail?.configured && <button disabled={locked} onClick={()=>mailAction('connect')}>Conectar para esta consulta</button>}
         <label>{mail?.configured?'Cambiar cliente OAuth':'Seleccionar JSON de escritorio de Google'}
           <input type="file" accept=".json" disabled={locked} onChange={e=>{const f=e.target.files[0];e.target.value='';if(f)mailAction('client',f)}}/>
         </label></>}
       <h3>Consultas oficiales</h3>
-      <p>Lina no accede directamente a expedientes judiciales.</p>
+      <p>La asistente no accede directamente a expedientes judiciales.</p>
       <a href="https://consultaprocesos.ramajudicial.gov.co/" target="_blank" rel="noreferrer">Rama Judicial</a> · <a href="https://consulta-web.fiscalia.gov.co/" target="_blank" rel="noreferrer">Fiscalía</a>
     </dialog>}
   </div>

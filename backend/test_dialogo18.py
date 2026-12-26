@@ -69,3 +69,45 @@ class Dialogo(unittest.IsolatedAsyncioTestCase):
 
     async def test_no_publicar_rechazo(self):
         await self.ensayo("hechos")
+
+    def test_cierre_con_partes_y_fecha_incierta(self):
+        records=["No soy Marta. Yo firmé como deudor solidario. No sé si se hizo la audiencia."]
+        summary="Firmaste como deudor solidario. Marta solicitó el préstamo."
+        draft=dict(summary=summary,actions=[dict(title="Verifica el acta.")])
+        for line in ("El ciudadano, Marta, es deudor solidario.", "Tú eres Marta.",
+                     "La audiencia del 7 de junio no se realizó.", "La audiencia se celebró.",
+                     "S04 - Análisis", "Marta figura como deudor solidario."):
+            with self.subTest(line=line), self.assertRaises(assistant.Unsupported):
+                assistant.role_check(summary+" "+line,records,draft)
+        with self.assertRaises(assistant.Unsupported):
+            assistant.role_check(summary,records,dict(draft,actions=[dict(title="Solicitar al ciudadano el acta.")]))
+        assistant.role_check(summary+" Averigua si la audiencia se realizó.",records,draft)
+
+    def test_organizar_convierte_consulta(self):
+        from agents import expediente
+        card=dict(id="uno",kind="chat",title="Hola")
+        expediente.apply(card,dict(title="Deuda"),original_title="Hola")
+        self.assertEqual((card["kind"],card["title"]),("case","Deuda"))
+
+
+class Historial(unittest.TestCase):
+    def test_saludo_anterior_y_expediente(self):
+        import tempfile,os
+        from cryptography.fernet import Fernet
+        from api.routes import workspace,chat
+        from db.workspace import database,seal
+        user={"email":"prueba@example.org","role":"ciudadano"}
+        with tempfile.TemporaryDirectory() as folder,patch.dict(os.environ,DEF_DATA_DIR=folder,DEF_DATA_KEY=Fernet.generate_key().decode()):
+            value=workspace.Workspace(processes=[dict(id="a",title="Hola"),dict(id="b",title="Deuda",reference="123")]).model_dump()
+            for row in value["processes"]:
+                row.pop("kind")
+            with database() as db:
+                db.execute("INSERT INTO workspaces VALUES (?,?,?)",(user["email"],1,seal(value)))
+                db.commit()
+            for row in value["processes"]:
+                chat.save(user["email"],row["id"],0,str(uuid.uuid4()),dict(text=row["title"],answer=""))
+            result=workspace.read_workspace(user=user)
+            self.assertEqual([p["title"] for p in result["processes"] if p.get("kind")!="chat"],["Deuda"])
+            self.assertTrue(all(x["has_chat"] for x in result["processes"]))
+            saved=workspace.save_workspace(workspace.Workspace(**result),user=user)
+            self.assertEqual([x["kind"] for x in saved["processes"]],["chat","case"])

@@ -16,7 +16,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, ConfigDict, Field
 
 from agents import expediente, contraste
-from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_question
+from agents.assistant import check, Unsupported, misattributed, messages, recovery_prompt, read_question, role_check
 from api.routes.auth import get_current_user
 from config import get_settings
 from db.workspace import database, seal, unseal
@@ -105,10 +105,18 @@ class Turn(BaseModel):
 @router.get("/lina")
 def history(thread:str, owner=Depends(citizen)):
     _,turns,revision=read(owner,thread)
+    declarations=[]
     for item in turns:
+        if not item.get("route_requested"):
+            declarations.append(item["text"])
         item.pop("research",None)
         item.pop("managed",None)
         draft=item.pop("draft",None)
+        if item.get("answer") and not item.get("mail_status"):
+            try:
+                role_check(item["answer"],declarations,draft)
+            except Unsupported:
+                item["excluded"]=True
         if draft:
             item["organized"]=True
         if owner.endswith("@example.invalid") and item.get("route"):
@@ -206,6 +214,15 @@ async def generate(turn, owner, card, previous, base, mail=None):
                 raise Incomplete
             yield event(progress="Evaluando qué revisar en Gmail…" if mail and mail.explicit else "Preparando respuesta…")
             previous=[dict(item,answer="") if not item.get("reviewed") or misattributed(item.get("answer","")) else item for item in previous]
+            declarations=[]
+            for row in previous:
+                if not row.get("route_requested"):
+                    declarations.append(row["text"])
+                if row.get("answer") and not row.get("mail_status"):
+                    try:
+                        role_check(row["answer"],declarations,row.get("draft"))
+                    except Unsupported:
+                        row["answer"]=""
             if owner.endswith("@example.invalid"):
                 previous=[dict(item,answer="") if item.get("route") else item for item in previous]
             prompt,source,hits,trace=await investigate(c,persona,card,previous,turn,stats,mail)
@@ -305,6 +322,7 @@ async def generate(turn, owner, card, previous, base, mail=None):
                     if not cited:
                         yield event(progress="Contrastando el borrador con tus datos…")
                         check(answer,len(hits))
+                        role_check(answer,[x["text"] for x in previous if not x.get("route_requested")]+[turn.text],draft)
                         await contraste.review(c,turn,previous,card,hits,answer,draft,stats)
                     break
                 except Unsupported as rejection:

@@ -163,11 +163,11 @@ const Landing = ({invitation}={}) => {
             </h1>
 
             <p className="hero-sub" ref={hsubRef}>
-              Cuéntale a Lina qué te pasó. La asistente de IA de Defiéndete te ayuda a ordenar los hechos, aclarar dudas y entender tus próximos pasos.
+              Cuéntanos qué pasó. La asistente de IA de Defiéndete te ayuda a ordenar los hechos, aclarar dudas y entender tus próximos pasos.
             </p>
 
             <div ref={hentryRef} style={{ opacity: 0 }}>
-              <EntryBox invitation={invitation} trustText="Primera orientación gratuita" btnText="Conversar con Lina →"/>
+              <EntryBox invitation={invitation} trustText="Primera orientación gratuita" btnText="Iniciar consulta →"/>
               {invitation && <div className="pilot-note">{invitation.notice||(!invitation.ready?"Abre la invitación completa, incluida la parte después de #.":"Piloto por invitación · Solo casos ficticios, sin datos personales.")}</div>}
             </div>
 
@@ -223,7 +223,7 @@ const Landing = ({invitation}={}) => {
                 <span className="tpn">01</span>
                 <div>
                   <h3>Fuentes jurídicas</h3>
-                  <p>Lina puede consultar la biblioteca jurídica y mostrar los fragmentos utilizados. Verifica su vigencia.</p>
+                  <p>La asistente puede consultar la biblioteca jurídica y mostrar los fragmentos utilizados. Verifica su vigencia.</p>
                 </div>
               </div>
               <div className="tp">
